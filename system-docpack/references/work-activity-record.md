@@ -33,7 +33,7 @@ reviews every session's own commits). The record ID is `ACT-` plus 12 hex charac
 | `before`, `after` | note | behaviour before and after, in words, when the As-Is gap change does not already say it |
 | `impact` | note | systems, users, data, business process affected |
 | `decision` | note | ADR / decision-log IDs that justify the change |
-| `evidence` | auto + note | review report and commits are automatic; CI check runs and GitHub deployments of the head commit are added from GitHub; add screenshots or manual checks in a note |
+| `evidence` | auto + note | review report and commits are automatic; CI check runs and GitHub deployments of the head commit are added from GitHub (an empty answer is rechecked for a day); add screenshots, manual checks, or a deploy GitHub never reports (CLI deploys) in a note |
 | `validation` | auto + note | CI on the head commit counts only when at least one check really succeeded and none failed (skipped or neutral checks prove nothing); a note adds manual checks |
 | `approver` | note | the owner (or a client signatory) when the change needs an approval gate |
 | `rollback` | note | how to undo it, when the change is risky |
