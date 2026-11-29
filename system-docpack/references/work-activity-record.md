@@ -28,7 +28,7 @@ reviews every session's own commits). The record ID is `ACT-` plus 12 hex charac
 | `reviewer`, `review.verdict`, `review.findings` | auto | review report: model, pass / findings, each finding's severity, title, file:line |
 | `commits`, `files`, `lines_added`, `lines_deleted`, `types` | auto | git log / diff (capped: 10 commits, 60 files; totals kept) |
 | `as_is.gap_changes` | auto | rows of the first table under `## Gap` in `docs/diagrams/01-business-process.md` with the contract header, read with the As-Is report's own rule (escaped `\|` kept, an unknown status or `done` without evidence counts as `todo`) whose status changed: `{gap, before, after}`; a root commit compares with an empty tree |
-| `related_ids` | auto + note | IDs named anywhere in every commit message of the range (read before commits are trimmed): `OBJ-`, `CR-`, `FR-`, `BR-`, `UC-`, `US-`, `SPEC-`, `ADR-`, `TASK-`, `TC-`, `REL-`, `KPI-`, `EXP-`, `OR-`, `DQ-`, `MDL-`, `INC-`, `PRB-`, gate `G<n>`, owner decision `D<n>` |
+| `related_ids` | auto + note | IDs named anywhere in every commit message of the range (read before commits are trimmed): `OBJ-`, `CR-`, `FR-`, `BR-`, `UC-`, `US-`, `SPEC-`, `ADR-`, `TASK-`, `TC-`, `REL-`, `KPI-`, `EXP-`, `OR-`, `DQ-`, `MDL-`, `INC-`, `PRB-`, project `PRJ-<AREA>-<n>`, gate `G<n>`, owner decision `D<n>` |
 | `gate` | auto | `G8-reviewed` (review passed) or `G8-findings` |
 | `before`, `after` | note | behaviour before and after, in words, when the As-Is gap change does not already say it |
 | `impact` | note | systems, users, data, business process affected |
@@ -93,5 +93,6 @@ silently — the same rule as the SDLC templates ("ทำครบทุกง�
   them: name the sub-system with the moved gap in the commit message (`apps/billing G3`) and add a note with
   `--before`/`--after`, since a bare `G3` cannot say which file's gap it is.
 - `before`/`after`/`impact` exist only where someone wrote a note; the board shows them as missing.
-- Gate checks cover G8 (review) and the As-Is standard; G1–G7 and G9–G11 still live in the project's
-  phase-gate records and are not read by the board.
+- The board reads G1–G11 from each SDLC project's `phase-gate-records.md` (first table with `Gate` and
+  `Status` columns) and links a project to change sets through the GitHub repositories it names or its
+  `PRJ-` ID; a project that names no repository and whose ID no commit mentions shows no change sets.
