@@ -31,6 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from ui_review_evidence import (
+    archive_shots,
     baseline_dir,
     git,
     post_status,
@@ -75,6 +76,11 @@ def main(argv: list[str] | None = None) -> int:
         "--no-github-status",
         action="store_true",
         help="do not post the ui-review commit status to GitHub",
+    )
+    parser.add_argument(
+        "--no-archive",
+        action="store_true",
+        help="do not keep a copy of the screenshots for this commit (default: keep the top slice of each capture)",
     )
     parser.add_argument(
         "--baseline-dir",
@@ -134,6 +140,8 @@ def main(argv: list[str] | None = None) -> int:
         "report": str(report_path),
         "signed_at": signed_at,
         "baseline_promoted": promoted or None,
+        # The top slice of every capture, kept per commit for before/after views (Work Activity board).
+        "shots": (archive_shots(slug, sha, report, report_path.parent) if not args.no_archive else []) or None,
     }
     path = write_evidence(slug, sha, record)
     print(f"ui_signoff: {args.verdict} for {slug}@{sha[:7]} → {path}")

@@ -136,6 +136,42 @@ def promote_baseline(
     return promoted
 
 
+SHOTS_KEEP = int(os.environ.get("UI_REVIEW_SHOTS_KEEP", "30"))
+
+
+def archive_shots(
+    slug: str, sha: str, report: dict[str, Any], report_dir: Path | None = None, keep: int = SHOTS_KEEP
+) -> list[str]:
+    """Keep the top slice of every capture of a signed-off commit: <state>/<repo>/shots/<sha>/<key>.png.
+
+    This is the history behind "what did the page look like before and after this change": the report folder
+    of ui_review.mjs is temporary, so without a copy the screenshots are gone after the review. Only the first
+    slice (the top of the page at that width) is kept to bound disk use, and only the newest ``keep`` commits
+    per repository stay. Returns the archived capture keys.
+    """
+    target = evidence_dir(slug) / "shots" / sha
+    archived = []
+    for page in report.get("pages", []):
+        key = page.get("key")
+        shots = page.get("screenshots") or []
+        if not key or not shots or not re.fullmatch(r"[A-Za-z0-9._-]+", key):
+            continue
+        shot = Path(shots[0])
+        if not shot.is_file() and report_dir is not None:
+            shot = report_dir / shot.name
+        if not shot.is_file():
+            continue
+        target.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(shot, target / f"{key}.png")
+        archived.append(key)
+    root = evidence_dir(slug) / "shots"
+    if root.is_dir():
+        olds = sorted((d for d in root.iterdir() if d.is_dir()), key=lambda d: d.stat().st_mtime, reverse=True)
+        for old in olds[max(keep, 1):]:
+            shutil.rmtree(old, ignore_errors=True)
+    return archived
+
+
 def write_evidence(slug: str, sha: str, record: dict[str, Any]) -> Path:
     folder = evidence_dir(slug)
     folder.mkdir(parents=True, exist_ok=True)
