@@ -167,7 +167,8 @@ def archive_shots(
             continue
         shot = Path(shots[0])
         # The report's own folder first: a relative path would otherwise resolve against whatever cwd runs this.
-        if report_dir is not None and (report_dir / shot.name).is_file():
+        # An absolute path in the report wins; a relative one is looked up next to the report, never in cwd.
+        if not (shot.is_absolute() and shot.is_file()) and report_dir is not None:
             shot = report_dir / shot.name
         if not shot.is_file():
             continue

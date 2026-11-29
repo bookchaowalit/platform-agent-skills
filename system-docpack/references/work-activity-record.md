@@ -9,7 +9,8 @@ For a routine push to `main` that a Git integration deploys by itself, this reco
 no separate go/no-go is written. A planned release, or a risky or out-of-band production change (migration,
 production data fix, model or prompt users see, money or auth logic, infrastructure config, manual deploy or
 rollback), still gets the SDLC `release-go-no-go.md` record, which lists the `ACT-` IDs it ships (owner
-decision 2026-11-30).
+decision 2026-11-30). A routine push that has no record (the review hook was off, or the work came from
+another machine) has no release evidence: write the short form of `release-go-no-go.md` for it instead.
 
 Records are data, not documents. Most fields are filled automatically from facts that already exist
 (git, the review, the As-Is file); the agent or owner adds only what a machine cannot know. Records are
