@@ -81,6 +81,11 @@ for auditing or writing a docpack.
   `Last reviewed` older than 30 days is a docpack gap. The cross-repo picture
   is `task report:as-is-to-be` in `platform-ops-cli`.
 
+- Every reviewed change set becomes a Work Activity Record
+  (`references/work-activity-record.md`): commit subjects state the objective,
+  bodies say why, both name the trace IDs, and after review the agent adds a
+  note for impact, before/after, rollback or approver (or `N/A` + reason).
+
 - No evidence for a fact → write **[ต้องยืนยัน]** / **[สมมติฐาน]** and an open
   question; never fill the gap with invented numbers, prices, or decisions.
 - Legacy pack with different file names → map types with `doc_type_map` in
@@ -122,6 +127,8 @@ for auditing or writing a docpack.
 
 - `references/doc-standard.md` — tiers, layout, front matter, required
   sections, ID conventions, quality gate.
+- `references/work-activity-record.md` — the per-change record: fields, what is
+  automatic, what the agent adds as a note, ledger and board.
 - `infra/scripts/utils/docpack_coverage.py` — coverage checker
   (`task docpack:check`).
 - `infra/scripts/docpack/make_pdfs.sh` and `build_html.py` — PDF pipeline

@@ -1,0 +1,76 @@
+# Work Activity Record standard
+
+Every change to a system leaves one Work Activity Record, so any person or AI agent can answer later:
+why it was done, who did and checked it, what changed, before and after, what it touched, what proves it
+worked, and which requirement it traces to. The As-Is / To-Be file (`as-is-to-be.md`) shows where a system
+*is*; the records show *how it got there*, one change at a time.
+
+Records are data, not documents. Most fields are filled automatically from facts that already exist
+(git, the review, the As-Is file); the agent or owner adds only what a machine cannot know. Records are
+append-only: a correction is a new note, never an edit, so the history stays readable.
+
+## One record = one reviewed change set
+
+A change set is a range of commits on one branch that one review covered (the owner's Codex review Stop hook
+reviews every session's own commits). The record ID is `ACT-` plus 12 hex characters of a hash of
+`<git dir>:<ref>:<base>..<head>`, so the same change set always gets the same ID.
+
+## Fields
+
+| Field | Filled by | Source / rule |
+|---|---|---|
+| `id`, `repo`, `ref`, `base`, `head` | auto | the reviewed range |
+| `time` | auto | latest commit time in the range |
+| `activity_type` | auto | `feature`, `fix`, `docs`, `tests`, `config`, `change` from commit subjects and changed paths |
+| `objective` | auto | latest commit subject — write subjects that state the goal |
+| `why` | auto, or note | commit message body (first 300 characters); a note overrides it |
+| `actor` | auto | `claude-code` + session, or the human who committed |
+| `reviewer`, `review.verdict`, `review.findings` | auto | review report: model, pass / findings, each finding's severity, title, file:line |
+| `commits`, `files`, `lines_added`, `lines_deleted`, `types` | auto | git log / diff (capped: 10 commits, 60 files; totals kept) |
+| `as_is.gap_changes` | auto | gap rows of `docs/diagrams/01-business-process.md` whose status changed: `{gap, before, after}` |
+| `related_ids` | auto + note | IDs named in commit messages: `OBJ-`, `CR-`, `FR-`, `BR-`, `UC-`, `US-`, `SPEC-`, `ADR-`, `TASK-`, `TC-`, `REL-`, `KPI-`, `EXP-`, `OR-`, `DQ-`, `MDL-`, `INC-`, `PRB-`, gate `G<n>`, owner decision `D<n>` |
+| `gate` | auto | `G8-reviewed` (review passed) or `G8-findings` |
+| `before`, `after` | note | behaviour before and after, in words, when the As-Is gap change does not already say it |
+| `impact` | note | systems, users, data, business process affected |
+| `decision` | note | ADR / decision-log IDs that justify the change |
+| `evidence` | auto + note | review report and commits are automatic; add test runs, screenshots, deploy checks |
+| `approver` | note | the owner (or a client signatory) when the change needs an approval gate |
+| `rollback` | note | how to undo it, when the change is risky |
+| `validation`, `assumption`, `constraint` | note | how correctness was checked; what was assumed or limited |
+
+A field that does not apply is marked `N/A` with a reason (`--na rollback="docs only"`), never left blank
+silently — the same rule as the SDLC templates ("ทำครบทุกงาน").
+
+## What agents do
+
+1. Write commit messages that carry the record: the subject states the objective, the body says why, and both
+   name the IDs the work traces to (`fix(api): reject empty amount (FR-07, TC-12)`).
+2. When the change moves an As-Is gap, change the gap row in the same commit; the record picks up the
+   before → after status by itself.
+3. After the review passes, add a note for what git cannot say — at least `impact`, and `before`/`after` for
+   behaviour changes, `rollback` for risky ones, `approver` when a gate needed approval:
+
+   ```bash
+   python3 activity/notes.py add <ACT-id or commit sha> --role dev \
+     --impact "checkout API only" --before "empty amount saved as 0" --after "rejected with 422" \
+     --rollback "revert the commit; no migration"
+   ```
+4. Never put secrets, personal data, client payloads or raw prompts in a record or note.
+
+## Ledger and board
+
+- The collector keeps the ledger as JSON Lines and copies it to the hosted knowledge store (space
+  `knowledge-base`, `activity/ledger/<yyyy-mm-dd>.jsonl` and `activity/notes.jsonl`); the store keeps every
+  version.
+- The Change Timeline board shows every record with the field checklist (auto / note / N/A / missing), the
+  trace index (ID → change sets), the As-Is before → after list, and a per-repository gate view (As-Is
+  standard, open gaps, first-pass review rate, notes coverage).
+- Only repositories owned by the empire owners enter the ledger; client and company work stays in its own
+  workspace.
+
+## Known gaps
+
+- Changes that were never reviewed (review hook switched off, other machines) have no record yet.
+- `before`/`after`/`impact` exist only where someone wrote a note; the board shows them as missing.
+- Gate checks cover G8 (review) and the As-Is standard; G1–G7 and G9–G11 still live in the project's
+  phase-gate records and are not read by the board.
