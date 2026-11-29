@@ -58,7 +58,9 @@ silently — the same rule as the SDLC templates ("ทำครบทุกง�
      --impact "checkout API only" --before "empty amount saved as 0" --after "rejected with 422" \
      --rollback "revert the commit; no migration"
    ```
-4. Never put secrets, personal data, client payloads or raw prompts in a record or note.
+4. On the empire workstation a Stop hook asks once per activity when a change set reviewed in this session has
+   no note yet; answer it with a note or with `--na FIELD=REASON` for the fields that do not apply.
+5. Never put secrets, personal data, client payloads or raw prompts in a record or note.
 
 ## Ledger and board
 
