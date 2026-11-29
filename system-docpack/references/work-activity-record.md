@@ -5,6 +5,12 @@ why it was done, who did and checked it, what changed, before and after, what it
 worked, and which requirement it traces to. The As-Is / To-Be file (`as-is-to-be.md`) shows where a system
 *is*; the records show *how it got there*, one change at a time.
 
+For a routine push to `main` that a Git integration deploys by itself, this record is the release evidence:
+no separate go/no-go is written. A planned release, or a risky or out-of-band production change (migration,
+production data fix, model or prompt users see, money or auth logic, infrastructure config, manual deploy or
+rollback), still gets the SDLC `release-go-no-go.md` record, which lists the `ACT-` IDs it ships (owner
+decision 2026-11-30).
+
 Records are data, not documents. Most fields are filled automatically from facts that already exist
 (git, the review, the As-Is file); the agent or owner adds only what a machine cannot know. Records are
 append-only: a correction is a new note, never an edit, so the history stays readable.
