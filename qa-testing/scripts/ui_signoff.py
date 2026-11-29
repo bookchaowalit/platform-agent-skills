@@ -141,8 +141,13 @@ def main(argv: list[str] | None = None) -> int:
         "signed_at": signed_at,
         "baseline_promoted": promoted or None,
         # The top slice of every capture, kept per commit for before/after views (Work Activity board).
-        "shots": (archive_shots(slug, sha, report, report_path.parent) if not args.no_archive else []) or None,
+        "shots": None,
     }
+    if not args.no_archive:
+        try:  # a failed copy never blocks the sign-off itself
+            record["shots"] = archive_shots(slug, sha, report, report_path.parent) or None
+        except OSError as exc:
+            print(f"ui_signoff: screenshots not archived ({type(exc).__name__})", file=sys.stderr)
     path = write_evidence(slug, sha, record)
     print(f"ui_signoff: {args.verdict} for {slug}@{sha[:7]} → {path}")
     if not args.no_github_status:

@@ -157,12 +157,15 @@ def archive_shots(
         if not key or not shots or not re.fullmatch(r"[A-Za-z0-9._-]+", key):
             continue
         shot = Path(shots[0])
-        if not shot.is_file() and report_dir is not None:
+        # The report's own folder first: a relative path would otherwise resolve against whatever cwd runs this.
+        if report_dir is not None and (report_dir / shot.name).is_file():
             shot = report_dir / shot.name
         if not shot.is_file():
             continue
-        target.mkdir(parents=True, exist_ok=True)
+        target.mkdir(parents=True, exist_ok=True, mode=0o700)
+        os.chmod(target, 0o700)  # screenshots can show private data: owner-only
         shutil.copyfile(shot, target / f"{key}.png")
+        os.chmod(target / f"{key}.png", 0o600)
         archived.append(key)
     root = evidence_dir(slug) / "shots"
     if root.is_dir():
