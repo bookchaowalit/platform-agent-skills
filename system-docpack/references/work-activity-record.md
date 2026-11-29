@@ -27,7 +27,7 @@ reviews every session's own commits). The record ID is `ACT-` plus 12 hex charac
 | `actor` | auto | `claude-code` + session, or the human who committed |
 | `reviewer`, `review.verdict`, `review.findings` | auto | review report: model, pass / findings, each finding's severity, title, file:line |
 | `commits`, `files`, `lines_added`, `lines_deleted`, `types` | auto | git log / diff (capped: 10 commits, 60 files; totals kept) |
-| `as_is.gap_changes` | auto | rows of the `## Gap` table in `docs/diagrams/01-business-process.md` (the As-Is report's rule: escaped `\|` kept, rows outside the table ignored) whose status changed: `{gap, before, after}`; a root commit compares with an empty tree |
+| `as_is.gap_changes` | auto | rows of the first table under `## Gap` in `docs/diagrams/01-business-process.md` with the contract header, read with the As-Is report's own rule (escaped `\|` kept, an unknown status or `done` without evidence counts as `todo`) whose status changed: `{gap, before, after}`; a root commit compares with an empty tree |
 | `related_ids` | auto + note | IDs named anywhere in every commit message of the range (read before commits are trimmed): `OBJ-`, `CR-`, `FR-`, `BR-`, `UC-`, `US-`, `SPEC-`, `ADR-`, `TASK-`, `TC-`, `REL-`, `KPI-`, `EXP-`, `OR-`, `DQ-`, `MDL-`, `INC-`, `PRB-`, gate `G<n>`, owner decision `D<n>` |
 | `gate` | auto | `G8-reviewed` (review passed) or `G8-findings` |
 | `before`, `after` | note | behaviour before and after, in words, when the As-Is gap change does not already say it |
