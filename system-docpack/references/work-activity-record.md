@@ -34,7 +34,7 @@ reviews every session's own commits). The record ID is `ACT-` plus 12 hex charac
 | `impact` | note | systems, users, data, business process affected |
 | `decision` | note | ADR / decision-log IDs that justify the change |
 | `evidence` | auto + note | review report and commits are automatic; CI check runs and GitHub deployments of the head commit are added from GitHub; add screenshots or manual checks in a note |
-| `validation` | auto + note | passing CI on the head commit counts automatically; a note adds manual checks |
+| `validation` | auto + note | CI on the head commit counts only when at least one check really succeeded and none failed (skipped or neutral checks prove nothing); a note adds manual checks |
 | `approver` | note | the owner (or a client signatory) when the change needs an approval gate |
 | `rollback` | note | how to undo it, when the change is risky |
 | `assumption`, `constraint` | note | what was assumed or limited |
@@ -90,7 +90,8 @@ silently — the same rule as the SDLC templates ("ทำครบทุกง�
   cannot be told apart from an empire worktree (no such workspace exists on the empire workstation).
 - Only the root As-Is file is read. A repository with sub-system files
   (`<subdir>/docs/diagrams/01-business-process.md`, see `as-is-to-be.md`) gets no gap before → after for
-  them: name the moved gap in the commit message (`G3`) and add a note with `--before`/`--after`.
+  them: name the sub-system with the moved gap in the commit message (`apps/billing G3`) and add a note with
+  `--before`/`--after`, since a bare `G3` cannot say which file's gap it is.
 - `before`/`after`/`impact` exist only where someone wrote a note; the board shows them as missing.
 - Gate checks cover G8 (review) and the As-Is standard; G1–G7 and G9–G11 still live in the project's
   phase-gate records and are not read by the board.
