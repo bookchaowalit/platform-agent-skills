@@ -242,19 +242,39 @@ class GateTest(unittest.TestCase):
                 f = self.report.parent / f"x-{width}-{n}.png"
                 f.write_bytes(f"png {width} {n}".encode())
                 files.append(str(f))
-            pages.append({"url": "https://x.test/a", "width": width, "key": f"x-{width}", "screenshots": files})
+            pages.append(
+                {
+                    "url": "https://x.test/a",
+                    "width": width,
+                    "key": f"x-{width}",
+                    "screenshots": files,
+                }
+            )
         self.report.write_text(json.dumps({"counts": {"blocker": 0}, "pages": pages}))
         self.assertEqual(self.signoff(), 0)
         sha = sh(self.repo, "rev-parse", "HEAD")
         shots = ui_review_evidence.evidence_dir("acme/web") / "shots" / sha
-        self.assertEqual(sorted(p.name for p in shots.iterdir()), ["x-1440.png", "x-375.png"])
-        evidence = json.loads((ui_review_evidence.evidence_dir("acme/web") / f"{sha}.json").read_text())
+        self.assertEqual(
+            sorted(p.name for p in shots.iterdir()), ["x-1440.png", "x-375.png"]
+        )
+        evidence = json.loads(
+            (ui_review_evidence.evidence_dir("acme/web") / f"{sha}.json").read_text()
+        )
         self.assertEqual(sorted(evidence["shots"]), ["x-1440", "x-375"])
-        self.assertEqual((shots / "x-375.png").read_bytes(), b"png 375 0")  # the top slice only
+        self.assertEqual(
+            (shots / "x-375.png").read_bytes(), b"png 375 0"
+        )  # the top slice only
         with mock.patch.dict(os.environ, {}):
-            ui_review_evidence.archive_shots("acme/web", "b" * 40, json.loads(self.report.read_text()),
-                                             self.report.parent, keep=1)
-        self.assertEqual([d.name for d in (shots.parent).iterdir()], ["b" * 40])  # older commits pruned
+            ui_review_evidence.archive_shots(
+                "acme/web",
+                "b" * 40,
+                json.loads(self.report.read_text()),
+                self.report.parent,
+                keep=1,
+            )
+        self.assertEqual(
+            [d.name for d in (shots.parent).iterdir()], ["b" * 40]
+        )  # older commits pruned
         self.assertEqual(self.signoff("--no-archive"), 0)
 
     def test_github_status_counts_for_deploy(self) -> None:

@@ -136,11 +136,19 @@ def promote_baseline(
     return promoted
 
 
-SHOTS_KEEP = int(os.environ.get("UI_REVIEW_SHOTS_KEEP", "30"))
+def _shots_keep() -> int:
+    try:  # a bad setting must never stop the UI gate or a sign-off
+        return max(1, int(os.environ.get("UI_REVIEW_SHOTS_KEEP", "30")))
+    except ValueError:
+        return 30
 
 
 def archive_shots(
-    slug: str, sha: str, report: dict[str, Any], report_dir: Path | None = None, keep: int = SHOTS_KEEP
+    slug: str,
+    sha: str,
+    report: dict[str, Any],
+    report_dir: Path | None = None,
+    keep: int | None = None,
 ) -> list[str]:
     """Keep the top slice of every capture of a signed-off commit: <state>/<repo>/shots/<sha>/<key>.png.
 
@@ -149,6 +157,7 @@ def archive_shots(
     slice (the top of the page at that width) is kept to bound disk use, and only the newest ``keep`` commits
     per repository stay. Returns the archived capture keys.
     """
+    keep = keep or _shots_keep()
     target = evidence_dir(slug) / "shots" / sha
     archived = []
     for page in report.get("pages", []):
@@ -169,8 +178,12 @@ def archive_shots(
         archived.append(key)
     root = evidence_dir(slug) / "shots"
     if root.is_dir():
-        olds = sorted((d for d in root.iterdir() if d.is_dir()), key=lambda d: d.stat().st_mtime, reverse=True)
-        for old in olds[max(keep, 1):]:
+        olds = sorted(
+            (d for d in root.iterdir() if d.is_dir()),
+            key=lambda d: d.stat().st_mtime,
+            reverse=True,
+        )
+        for old in olds[max(keep, 1) :]:
             shutil.rmtree(old, ignore_errors=True)
     return archived
 
