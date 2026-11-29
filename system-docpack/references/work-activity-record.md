@@ -33,10 +33,11 @@ reviews every session's own commits). The record ID is `ACT-` plus 12 hex charac
 | `before`, `after` | note | behaviour before and after, in words, when the As-Is gap change does not already say it |
 | `impact` | note | systems, users, data, business process affected |
 | `decision` | note | ADR / decision-log IDs that justify the change |
-| `evidence` | auto + note | review report and commits are automatic; add test runs, screenshots, deploy checks |
+| `evidence` | auto + note | review report and commits are automatic; CI check runs and GitHub deployments of the head commit are added from GitHub; add screenshots or manual checks in a note |
+| `validation` | auto + note | passing CI on the head commit counts automatically; a note adds manual checks |
 | `approver` | note | the owner (or a client signatory) when the change needs an approval gate |
 | `rollback` | note | how to undo it, when the change is risky |
-| `validation`, `assumption`, `constraint` | note | how correctness was checked; what was assumed or limited |
+| `assumption`, `constraint` | note | what was assumed or limited |
 
 A field that does not apply is marked `N/A` with a reason (`--na rollback="docs only"`), never left blank
 silently — the same rule as the SDLC templates ("ทำครบทุกงาน").
