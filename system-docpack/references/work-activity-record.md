@@ -27,8 +27,8 @@ reviews every session's own commits). The record ID is `ACT-` plus 12 hex charac
 | `actor` | auto | `claude-code` + session, or the human who committed |
 | `reviewer`, `review.verdict`, `review.findings` | auto | review report: model, pass / findings, each finding's severity, title, file:line |
 | `commits`, `files`, `lines_added`, `lines_deleted`, `types` | auto | git log / diff (capped: 10 commits, 60 files; totals kept) |
-| `as_is.gap_changes` | auto | gap rows of `docs/diagrams/01-business-process.md` whose status changed: `{gap, before, after}` |
-| `related_ids` | auto + note | IDs named in commit messages: `OBJ-`, `CR-`, `FR-`, `BR-`, `UC-`, `US-`, `SPEC-`, `ADR-`, `TASK-`, `TC-`, `REL-`, `KPI-`, `EXP-`, `OR-`, `DQ-`, `MDL-`, `INC-`, `PRB-`, gate `G<n>`, owner decision `D<n>` |
+| `as_is.gap_changes` | auto | rows of the `## Gap` table in `docs/diagrams/01-business-process.md` (the As-Is report's rule: escaped `\|` kept, rows outside the table ignored) whose status changed: `{gap, before, after}`; a root commit compares with an empty tree |
+| `related_ids` | auto + note | IDs named anywhere in every commit message of the range (read before commits are trimmed): `OBJ-`, `CR-`, `FR-`, `BR-`, `UC-`, `US-`, `SPEC-`, `ADR-`, `TASK-`, `TC-`, `REL-`, `KPI-`, `EXP-`, `OR-`, `DQ-`, `MDL-`, `INC-`, `PRB-`, gate `G<n>`, owner decision `D<n>` |
 | `gate` | auto | `G8-reviewed` (review passed) or `G8-findings` |
 | `before`, `after` | note | behaviour before and after, in words, when the As-Is gap change does not already say it |
 | `impact` | note | systems, users, data, business process affected |
@@ -48,10 +48,13 @@ silently — the same rule as the SDLC templates ("ทำครบทุกง�
 2. When the change moves an As-Is gap, change the gap row in the same commit; the record picks up the
    before → after status by itself.
 3. After the review passes, add a note for what git cannot say — at least `impact`, and `before`/`after` for
-   behaviour changes, `rollback` for risky ones, `approver` when a gate needed approval:
+   behaviour changes, `rollback` for risky ones, `approver` when a gate needed approval. The collector runs
+   hourly; run it once first if the record is not there yet. Both scripts live in the owner's private
+   `ai-stack` checkout on the empire workstation (`activity/`), so run them from there:
 
    ```bash
-   python3 activity/notes.py add <ACT-id or commit sha> --role dev \
+   python3 activity/collect.py          # make sure the record exists
+   python3 activity/notes.py add <ACT-id or any commit sha in the range> --role dev \
      --impact "checkout API only" --before "empty amount saved as 0" --after "rejected with 422" \
      --rollback "revert the commit; no migration"
    ```
@@ -65,12 +68,19 @@ silently — the same rule as the SDLC templates ("ทำครบทุกง�
 - The Change Timeline board shows every record with the field checklist (auto / note / N/A / missing), the
   trace index (ID → change sets), the As-Is before → after list, and a per-repository gate view (As-Is
   standard, open gaps, first-pass review rate, notes coverage).
-- Only repositories owned by the empire owners enter the ledger; client and company work stays in its own
-  workspace.
+- Only checkouts inside the empire clone folder or its worktrees, whose `origin` belongs to an exact empire
+  owner (the owner's account and the `bookchaowalit-*` empire organizations, never `bookchaowalit-freelance`),
+  enter the ledger. Client, freelance and company repositories, and any checkout outside the empire folder
+  (for example `~/freelance-hub`), never do, whatever account hosts them.
+- Free text (commit messages, review summaries and finding titles) passes a redactor for tokens, keys,
+  `password=`-style values and e-mail addresses before it is written.
 
 ## Known gaps
 
 - Changes that were never reviewed (review hook switched off, other machines) have no record yet.
+- Only the root As-Is file is read. A repository with sub-system files
+  (`<subdir>/docs/diagrams/01-business-process.md`, see `as-is-to-be.md`) gets no gap before → after for
+  them: name the moved gap in the commit message (`G3`) and add a note with `--before`/`--after`.
 - `before`/`after`/`impact` exist only where someone wrote a note; the board shows them as missing.
 - Gate checks cover G8 (review) and the As-Is standard; G1–G7 and G9–G11 still live in the project's
   phase-gate records and are not read by the board.
