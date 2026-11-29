@@ -177,6 +177,10 @@ def archive_shots(
         shutil.copyfile(shot, target / f"{key}.png")
         os.chmod(target / f"{key}.png", 0o600)
         archived.append(key)
+    if archived:
+        os.utime(
+            target
+        )  # a re-sign-off of the same commit counts as new for the pruning below
     root = evidence_dir(slug) / "shots"
     if root.is_dir():
         olds = sorted(

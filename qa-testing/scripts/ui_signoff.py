@@ -143,7 +143,9 @@ def main(argv: list[str] | None = None) -> int:
         # The top slice of every capture, kept per commit for before/after views (Work Activity board).
         "shots": None,
     }
-    if not args.no_archive:
+    if (
+        not args.no_archive and args.verdict != "fail"
+    ):  # a failed review is never a "before" picture
         try:  # a failed copy never blocks the sign-off itself
             record["shots"] = (
                 archive_shots(slug, sha, report, report_path.parent) or None
