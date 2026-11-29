@@ -81,7 +81,7 @@ for auditing or writing a docpack.
   `Last reviewed` older than 30 days is a docpack gap. The cross-repo picture
   is `task report:as-is-to-be` in `platform-ops-cli`.
 
-- Every reviewed change set in an empire-owned checkout (the collector's scope in
+- Every change set the Codex review Stop hook recorded in an empire-owned checkout (the collector's scope in
   `references/work-activity-record.md`; client, freelance and company work is out)
   becomes a Work Activity Record: commit subjects state the objective,
   bodies say why, both name the trace IDs, and after review the agent adds a

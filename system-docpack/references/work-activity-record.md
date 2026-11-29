@@ -60,6 +60,8 @@ silently — the same rule as the SDLC templates ("ทำครบทุกง�
    ```
 4. On the empire workstation a Stop hook asks once per activity when a change set reviewed in this session has
    no note yet; answer it with a note or with `--na FIELD=REASON` for the fields that do not apply.
+   When a review ends with findings you disputed or left open, the note says so (`--validation` or
+   `--decision` naming the dispute), since the record otherwise shows only the first review's findings.
 5. Never put secrets, personal data, client payloads or raw prompts in a record or note.
 
 ## Ledger and board
@@ -79,7 +81,12 @@ silently — the same rule as the SDLC templates ("ทำครบทุกง�
 
 ## Known gaps
 
-- Changes that were never reviewed (review hook switched off, other machines) have no record yet.
+- Only change sets the Codex review Stop hook recorded become records; changes that were never reviewed
+  (hook switched off, other machines, work done outside Claude Code) have no record.
+- The reminder runs beside the review hook, so a change set reviewed during a stop is asked about on the next
+  stop, up to one turn late.
+- A linked worktree outside the empire folder is excluded only while it still exists; one already removed
+  cannot be told apart from an empire worktree (no such workspace exists on the empire workstation).
 - Only the root As-Is file is read. A repository with sub-system files
   (`<subdir>/docs/diagrams/01-business-process.md`, see `as-is-to-be.md`) gets no gap before → after for
   them: name the moved gap in the commit message (`G3`) and add a note with `--before`/`--after`.
