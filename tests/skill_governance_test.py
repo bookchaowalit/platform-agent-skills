@@ -50,6 +50,17 @@ class SkillGovernanceTest(unittest.TestCase):
         self.assertGreaterEqual(result["skill_count"], 13)
         self.assertEqual(result["warnings"], [])
 
+    def test_product_documentation_is_not_a_skill_package(self):
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory)
+            for name in ("DOCPACK", "new-skill"):
+                (repo / name).mkdir()
+
+            result = audit(repo)
+            self.assertNotIn("DOCPACK: missing SKILL.md", result["errors"])
+            self.assertNotIn("README.md is missing inventory entry: DOCPACK", result["errors"])
+            self.assertIn("new-skill: missing SKILL.md", result["errors"])
+
     def test_role_coverage_candidates_when_architecture_is_present(self):
         architecture = architecture_root(REPO_ROOT)
         if not (architecture / "docs/registries/ROLE-COVERAGE.yaml").is_file():
