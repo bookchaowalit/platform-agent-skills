@@ -165,4 +165,4 @@ are skipped, so the checks pass in a fresh clone.
 
 ## Vendored skills
 
-`vendor/<name>/` holds third-party skills kept as published (for example `vendor/impeccable`, the design skill). They are linked into the harness folders like our own skills but are not held to the house governance rules.
+`vendor/<name>/` holds third-party skills kept as published (for example `vendor/impeccable`, the design skill). They are linked into the harness folders like our own skills but are not held to the house governance rules. Google DeepMind's Science Skills (40 skills for biology, chemistry and literature search, v1.4.0) are vendored the same way; see `vendor/_science-skills/README.md`.

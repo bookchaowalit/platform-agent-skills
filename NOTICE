@@ -3,3 +3,8 @@ Copyright 2026 Chaowalit Greepoke
 
 vendor/impeccable is a third-party skill distributed under the Apache License 2.0
 (see the license field in vendor/impeccable/SKILL.md); it keeps its own authorship.
+
+The Science Skills under vendor/ (40 skills, listed in vendor/_science-skills/README.md) are
+third-party skills by Google LLC, copied unchanged from github.com/google-deepmind/science-skills
+v1.4.0 (commit 370f8f3). Software is under the Apache License 2.0, other materials under CC-BY 4.0;
+some data sources have their own terms (vendor/_science-skills/LICENSE, SKILL_LICENSES.md).
