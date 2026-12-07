@@ -58,7 +58,9 @@ class SkillGovernanceTest(unittest.TestCase):
 
             result = audit(repo)
             self.assertNotIn("DOCPACK: missing SKILL.md", result["errors"])
-            self.assertNotIn("README.md is missing inventory entry: DOCPACK", result["errors"])
+            self.assertNotIn(
+                "README.md is missing inventory entry: DOCPACK", result["errors"]
+            )
             self.assertIn("new-skill: missing SKILL.md", result["errors"])
 
     def test_role_coverage_candidates_when_architecture_is_present(self):
