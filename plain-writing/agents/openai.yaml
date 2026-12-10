@@ -1,0 +1,4 @@
+interface:
+  display_name: "Plain Writing"
+  short_description: "Make documents read human and ready to send"
+  default_prompt: "Use $plain-writing to check this draft and rewrite what reads as machine-written."
