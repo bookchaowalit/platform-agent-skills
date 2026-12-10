@@ -52,7 +52,7 @@ instructions have one source of truth and are not duplicated.
 - graphic-design — design principles, art style vocabulary, and critique checklist for graphics and campaigns
 - lead-research-and-crm — lead qualification, outreach, and CRM hygiene
 - main-only-development — keep the Solo Empire root repository on main and safely integrate extra refs
-- plain-writing — Thai and English documents that read as written by a person and are ready to send: rules, document shapes, and a checker for AI tells, missing sections and placeholders
+- plain-writing — Thai and English documents that read as written by a person and are ready to send: rules, document shapes, a checker for AI tells, missing sections and placeholders, and a DOCX/PDF exporter that lays each document type out and checks it first
 - product-owner — backlog ordering rule, refinement to the Definition of Ready, iteration goals, and accept/reject decisions with evidence
 - product-management — PRD, roadmap, KPI and instrumentation plan, launch/GTM plan, experiment log, outcome reviews, screen inventory, and user flows
 - project-management — project charter, baseline with tolerances, RAID, rated status reports, change control, phase gates, and closeout

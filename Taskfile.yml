@@ -11,6 +11,7 @@ tasks:
       - python3 tests/plugin_agents_test.py
       - python3 tests/drive_publish_test.py
       - python3 tests/plain_writing_test.py
+      - python3 tests/plain_writing_export_test.py
       - node --check qa-testing/scripts/ui_review.mjs
       - node --check qa-testing/scripts/ui_browsers.mjs
       - node --check qa-testing/scripts/ui_visual_diff.mjs
