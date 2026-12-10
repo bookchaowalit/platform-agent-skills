@@ -2,7 +2,7 @@
 
 ## Chatbot leftovers (always remove)
 
-"I hope this helps", "Let me know if you have any questions", "Feel free to
+"I hope this helps", "I hope this proposal is helpful", "Let me know if you have any questions", "Feel free to
 reach out", "Great question", "Certainly!" or "Sure!" as the first word,
 "Here's a revised version", "As an AI language model".
 

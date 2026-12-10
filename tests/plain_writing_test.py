@@ -122,6 +122,45 @@ class RuleTests(unittest.TestCase):
         self.assertIn("summary-late", rules(check(text, "report")))
 
 
+class ClosingLineTests(unittest.TestCase):
+    """Chatbot closing lines are residue; ordinary "hope" sentences are not."""
+
+    CLOSINGS = (
+        "หวังว่าข้อเสนอนี้จะเป็นประโยชน์",
+        "หวังว่าข้อมูลนี้จะเป็นประโยชน์นะครับ",
+        "หวังเป็นอย่างยิ่งว่าข้อมูลข้างต้นจะเป็นประโยชน์",
+        "หวังว่าเอกสารฉบับนี้จะช่วยให้ทีมตัดสินใจได้ง่ายขึ้น",
+        "หวังว่าใบเสนอราคานี้จะเป็นประโยชน์ต่อการพิจารณา",
+        "หวังว่ารายงานทั้งหมดนี้จะมีประโยชน์",
+        "หวังว่าจะเป็นประโยชน์ค่ะ",
+        "ขอให้ข้อมูลนี้เป็นประโยชน์",
+        "Hope this helps!",
+        "I hope this helps.",
+        "I hope this proposal is helpful.",
+        "I hope the information above will be useful.",
+    )
+    ORDINARY = (
+        "ทีมหวังว่าจะช่วยลูกค้าได้เร็วขึ้นในไตรมาสหน้า",
+        "หวังว่าข้อเสนอนี้จะได้รับการพิจารณาภายในเดือนนี้",
+        "หวังว่าระบบใหม่จะช่วยลดเวลารอคิวลงครึ่งหนึ่ง",
+        "ขอให้ข้อมูลเพิ่มเติมภายในวันศุกร์",
+        "We hope to finish the migration by Friday.",
+        "I hope to see the new numbers next week.",
+    )
+
+    def test_closing_lines_are_residue(self) -> None:
+        for line in self.CLOSINGS:
+            with self.subTest(line=line):
+                self.assertIn(
+                    "residue", rules(check(f"ยอดขายเดือนนี้ 120 ชิ้น\n\n{line}\n"))
+                )
+
+    def test_ordinary_hope_sentences_pass(self) -> None:
+        for line in self.ORDINARY:
+            with self.subTest(line=line):
+                self.assertNotIn("residue", rules(check(f"{line}\n")))
+
+
 class InterfaceTests(unittest.TestCase):
     def test_docx_headings_and_text_are_read(self) -> None:
         document = (

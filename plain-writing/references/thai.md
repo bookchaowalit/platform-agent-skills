@@ -8,7 +8,7 @@ English punctuation. Fix the sentence, not just the word.
 
 | Pattern | Do instead |
 |---|---|
-| หวังว่าข้อมูลนี้จะเป็นประโยชน์ | Delete. |
+| หวังว่าข้อมูลนี้จะเป็นประโยชน์, หวังว่าข้อเสนอ/เอกสาร/รายงานฉบับนี้จะเป็นประโยชน์ (or จะช่วย...), หวังเป็นอย่างยิ่งว่า..., ขอให้ข้อมูลนี้เป็นประโยชน์ | Delete. An ordinary hope stays: หวังว่าข้อเสนอนี้จะได้รับการพิจารณา. |
 | หากมีคำถามเพิ่มเติมสามารถสอบถามได้ | Delete, or give the real contact and deadline. |
 | ยินดีให้ความช่วยเหลือ, พร้อมให้ความช่วยเหลือ | Delete. |
 | แน่นอนครับ! / ได้เลยค่ะ! at the start | Start with the content. |
