@@ -35,8 +35,18 @@ needs before it goes out.
    will spot the same way. Run the checker again.
 6. Read the result once as the reader. The checker cannot judge facts, tone
    for this reader, or whether the ask is clear; that part is yours.
-7. Report the score, what you changed, and any finding you kept on purpose
-   with the reason.
+7. To send it as a file, export it; the exporter runs the checker first and
+   stops on any `high` finding:
+
+   ```bash
+   python3 plain-writing/scripts/export_doc.py report.md            # PDF + DOCX
+   python3 plain-writing/scripts/export_doc.py memo.md --to docx --brand "Book Dev"
+   ```
+
+   Look at the PDF pages before sending. Layouts, frontmatter keys and
+   limits are in `references/export.md`.
+8. Report the score, what you changed, the files written, and any finding you
+   kept on purpose with the reason.
 
 ## Core rules
 
@@ -71,12 +81,21 @@ needs before it goes out.
   habits are reported as low there. Client- or public-facing → use the real type.
 - Copying a template from the knowledge store → fill it, then run with its
   real type; use `--type template` only to check a blank template itself.
-- Exporting to DOCX or PDF → check the source first, then check the exported
-  `.docx` too (lists and headings can change on export).
+- Exporting to DOCX or PDF → use `scripts/export_doc.py`, never a hand-made
+  converter; it checks the source and re-checks the DOCX it wrote. Use
+  `--force` only when the owner accepts a known `high` finding, and say so.
+- A blank template to fill in Word → `--type template` (or `status: template`
+  in frontmatter); placeholders are allowed and the header says it is a
+  template.
+- Sending, uploading or posting the exported file is the owner's call.
 
 ## Resources
 
 - `scripts/check_writing.py` — run on any draft before it goes out.
+- `scripts/export_doc.py` — turn a checked Markdown document or template into
+  DOCX and PDF with the layout of its type (`doc_model.py` reads the Markdown).
+- `references/export.md` — read before exporting: layouts, frontmatter keys,
+  what each format supports.
 - `references/thai.md` — read when writing or fixing Thai text.
 - `references/english.md` — read when writing or fixing English text.
 - `references/document-shapes.md` — read when choosing the structure,
