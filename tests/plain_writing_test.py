@@ -67,6 +67,27 @@ class RuleTests(unittest.TestCase):
         self.assertIn("placeholder", rules(check(text, "email")))
         self.assertNotIn("placeholder", rules(check(text, "template")))
 
+    def test_thai_and_date_brackets_are_placeholders(self) -> None:
+        for text in (
+            "ถ่ายทำที่ร้าน [วันที่ถ่าย] ใช้เวลาหนึ่งวัน",
+            "ราคารวม [จำนวนเงิน] บาท ชำระภายในสามสิบวัน",
+            "The shoot is on [date] at the shop.",
+            "Send the files to [insert email] by Friday.",
+        ):
+            with self.subTest(text=text):
+                self.assertIn("placeholder", rules(check(text, "email")))
+
+    def test_ordinary_brackets_are_not_placeholders(self) -> None:
+        for text in (
+            "ผลสำรวจล่าสุดยืนยันตัวเลขนี้ [1] และทีมใช้ข้อมูลชุดเดียวกันทั้งปี",
+            "อ้างอิงตามข้อ [๓] ของสัญญาฉบับเดิม",
+            "- [x] ส่งไฟล์ให้ลูกค้าแล้ว",
+            "ดูรายละเอียดใน [คู่มือการติดตั้ง](docs/install.md) ก่อนเริ่มงาน",
+            "Revenue grew 12% [Q3 report] and costs stayed flat.",
+        ):
+            with self.subTest(text=text):
+                self.assertNotIn("placeholder", rules(check(text, "email")))
+
     def test_markdown_links_are_not_placeholders(self) -> None:
         text = "See [DOC-MAINTENANCE.md](docs/DOC-MAINTENANCE.md) for the steps.\n"
         self.assertNotIn("placeholder", rules(check(text)))
