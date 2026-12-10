@@ -27,6 +27,7 @@ jobs:
         python tests/skill_governance_test.py
         python tests/plugin_agents_test.py
         python tests/drive_publish_test.py
+        python tests/plain_writing_test.py
 
   security:
     uses: bookchaowalit/platform-ci-workflows/.github/workflows/security.yml@493a7f5c322219e61245cf17f1fa34de2c35a22b # v1.6.6

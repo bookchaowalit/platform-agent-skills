@@ -1,0 +1,83 @@
+---
+name: plain-writing
+description: Write and review Thai or English documents so they read as written by a person and are ready to send - reports, proposals, memos, emails, status updates, client packs and posts. Use when drafting or editing any text other people will read, when asked to make text sound less like AI, natural, human or plain, when checking whether a document is ready to send, or before exporting a document to DOCX or PDF. Runs a checker for stock phrases, chatbot leftovers, translated-sounding Thai, punctuation habits, list and heading shape, missing sections and leftover placeholders. Not for code comments or internal agent notes.
+---
+
+# Plain Writing
+
+## Overview
+
+Text people receive from us should read like one careful person wrote it for
+them: the point first, real numbers and names, short and long sentences mixed,
+no padding. This skill gives the rules and a checker that finds the habits
+that make text read as machine-written, plus the sections each document type
+needs before it goes out.
+
+## Workflow
+
+1. Name the reader and what they should know, decide or do after reading.
+   Pick the document type: `report`, `proposal`, `memo`, `email`, `status`,
+   `post`, or `generic`.
+2. Draft with the shape for that type in `references/document-shapes.md`.
+3. Write with the rules below and the language file:
+   `references/thai.md` for Thai, `references/english.md` for English.
+4. Run the checker on the draft (Markdown, text or DOCX):
+
+   ```bash
+   python3 plain-writing/scripts/check_writing.py draft.md --type report
+   python3 plain-writing/scripts/check_writing.py draft.docx --type proposal --json
+   ```
+
+   Exit 0 means ready; 1 means at least one `high` finding (change the bar
+   with `--fail-on medium|low|never`); 2 is a read or usage error.
+5. Fix every `ต้องแก้` (high) finding and most `ควรแก้` (medium) ones by
+   rewriting the sentence, not by swapping in a synonym that the next reader
+   will spot the same way. Run the checker again.
+6. Read the result once as the reader. The checker cannot judge facts, tone
+   for this reader, or whether the ask is clear; that part is yours.
+7. Report the score, what you changed, and any finding you kept on purpose
+   with the reason.
+
+## Core rules
+
+- Lead with the point: the answer, the result or the ask in the first two
+  sentences. Background comes after, and only what the reader needs.
+- Say who does what. Prefer "ทีมตรวจระบบแล้ว" to "ได้มีการตรวจสอบระบบ" and
+  "we fixed it" to "it was addressed".
+- Use specifics: numbers, dates, names, amounts, file names. Replace any
+  adjective you cannot back with a fact.
+- Mix sentence lengths. One short sentence after a long one is fine.
+- Use bullets for real lists (steps, items, options). Write reasons,
+  findings and recommendations as sentences.
+- Headings only where the reader needs to jump. No emoji in headings.
+- End with the next step, the decision needed, or nothing. No summary of what
+  was just said, no offer to help more.
+- Keep one voice: in Thai one politeness particle for the whole document; in
+  English one person (we or I) throughout.
+- No leftover template text: every `[placeholder]`, TODO or TBD is filled or
+  written as not applicable with a reason.
+
+## Decision rules
+
+- Text written by an AI (including you) for other people → always run the
+  checker before handing it over.
+- A finding is wrong for this context (a quoted phrase, a product name, a
+  technical term such as "deep dive" as a section label) → keep it and say why;
+  do not contort the sentence to silence the checker.
+- Checker says `ready` but the text still sounds generic → apply
+  `references/thai.md` or `references/english.md` by hand; the checker only
+  finds known patterns.
+- Internal notes, ADRs and agent instructions → use `--type generic`; style
+  habits are reported as low there. Client- or public-facing → use the real type.
+- Copying a template from the knowledge store → fill it, then run with its
+  real type; use `--type template` only to check a blank template itself.
+- Exporting to DOCX or PDF → check the source first, then check the exported
+  `.docx` too (lists and headings can change on export).
+
+## Resources
+
+- `scripts/check_writing.py` — run on any draft before it goes out.
+- `references/thai.md` — read when writing or fixing Thai text.
+- `references/english.md` — read when writing or fixing English text.
+- `references/document-shapes.md` — read when choosing the structure,
+  sections and length of a document.
