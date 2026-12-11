@@ -167,7 +167,7 @@ uv run <SKILL_DIR>/scripts/run_inference.py \
 uv run \
     <SKILL_DIR>/scripts/visualize_results.py \
     --input=/tmp/results.json \
-    --output=/tmp/dashboard.html
+    --output="$(mktemp -d)/dashboard.html"
 ```
 
 Outputs are always returned to the console (JSON/Summary) and must always be
@@ -180,35 +180,40 @@ task process (without trailing `&`) to prevent the process from being
 terminated. Use a random high port to avoid conflicts.
 
 In the example below, replace `<HTML_FILE>` with the absolute path of the HTML
-file you produced (e.g. `/tmp/dashboard.html` or `C:\tmp\dashboard.html`).
+file you produced. The server publishes the **whole folder** that holds the file,
+so write the dashboard into a folder of its own (for example one made with
+`mktemp -d`), never straight into `/tmp` or your home folder, and bind the server
+to `127.0.0.1` only. Do not bind to `0.0.0.0`: that would share the folder with
+everyone on the network.
 
 For Linux/macOS:
 
 ```bash
 # Pick an unused port and start the server as a persistent process
-HTML_FILE=/tmp/dashboard.html   # ← set to the actual HTML file path
+HTML_FILE="$(mktemp -d)/dashboard.html"   # ← set to the actual HTML file path (in a folder of its own)
 PORT=$(export PATH="$HOME/.local/bin:$PATH" && uv run python -c "import socket; s=socket.socket(); s.bind(('',0)); print(s.getsockname()[1]); s.close()")
 FILENAME=$(basename "$HTML_FILE")
 echo "View URL: http://localhost:${PORT}/${FILENAME}"
-export PATH="$HOME/.local/bin:$PATH" && uv run python -m http.server "$PORT" --bind 0.0.0.0 --directory "$(dirname "$HTML_FILE")"
+export PATH="$HOME/.local/bin:$PATH" && uv run python -m http.server "$PORT" --bind 127.0.0.1 --directory "$(dirname "$HTML_FILE")"
 ```
 
 For Windows (PowerShell):
 
 ```powershell
 # Pick an unused port and start the server as a persistent process
-$HTML_FILE = "C:\tmp\dashboard.html"   # ← set to the actual HTML file path
+$HTML_FILE = Join-Path (New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid()))) "dashboard.html"   # ← set to the actual HTML file path (in a folder of its own)
 $PORT = & "$HOME\.local\bin\uv" run python -c "import socket; s=socket.socket(); s.bind(('',0)); print(s.getsockname()[1]); s.close()"
 $FILENAME = Split-Path $HTML_FILE -Leaf
 $DIRNAME = Split-Path $HTML_FILE -Parent
 Write-Host "View URL: http://localhost:${PORT}/${FILENAME}"
-& "$HOME\.local\bin\uv" run python -m http.server $PORT --bind 0.0.0.0 --directory $DIRNAME
+& "$HOME\.local\bin\uv" run python -m http.server $PORT --bind 127.0.0.1 --directory $DIRNAME
 ```
 
 Then provide `http://localhost:<port>/<filename>` (or
-`http://127.0.0.1:<port>/<filename>`) as the primary clickable link in your
-response. Additionally, provide `http://<hostname>:<port>/<filename>` as a
-fallback link for remote setups. Do **not** give the user a raw `file://` path.
+`http://127.0.0.1:<port>/<filename>`) as the clickable link in your response.
+For a remote setup, tell the user to forward the port over SSH
+(`ssh -L <port>:127.0.0.1:<port> <host>`) instead of opening the server to the
+network. Do **not** give the user a raw `file://` path.
 
 ### Flags
 
