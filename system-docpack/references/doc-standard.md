@@ -192,6 +192,13 @@ with a reason at L1.
 `task docpack:check` must report the system as complete for its tier: every
 required doc type present, front matter valid (`doc_id`, `doc_type`, `title`,
 `version`, `status`), and a PDF newer than its Markdown source when the pack
-has been built. Review content against the role skills:
+has been built. It also lists the required sections each document lacks, from
+the "Required sections" column above plus `การอนุมัติ` and `แหล่งข้อมูล`
+(rules in `platform-ops-cli` `infra/scripts/utils/docpack_sections.py`): a
+section counts when a heading or bold lead-in names it, a table row names it
+(NFR attributes), or its ID series or diagram appears (`FR-xx`, `TC-xx`,
+mermaid). A finished pack passes `task docpack:check -- --require-sections`;
+a section that does not apply keeps its heading with `N/A` and the reason.
+The check proves a section exists, not that it is good. Review content against the role skills:
 `product-management`, `solution-architecture`, `qa-testing`,
 `business-analysis`, and `security-and-privacy`.

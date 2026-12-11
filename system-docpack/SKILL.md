@@ -14,8 +14,12 @@ Starting a spec, feature or refactor (not a docpack audit)? Do only the
 "Before larger work" steps in `references/as-is-to-be.md`; the steps below are
 for auditing or writing a docpack.
 
-1. Run `task docpack:check` (add `-- --system <id>` or `-- --json`) to see
-   which systems and doc types are missing, malformed, or have stale PDFs.
+1. Run `task docpack:check` in `platform-ops-cli` (add `-- --system <id>` or
+   `-- --json`) to see which systems and doc types are missing, malformed, or
+   have stale PDFs, and which required sections each document lacks
+   (`sections missing in <file>`). Section gaps are reported but do not fail
+   the run; add `-- --require-sections` when a pack must meet its sections
+   (before handover, or after you finish writing it).
    It does not check the As-Is / To-Be file: also run
    `task report:as-is-to-be` in `platform-ops-cli` (a checkout that has that
    task; if it lacks it, or the report cannot run, say so and check the
@@ -130,8 +134,10 @@ for auditing or writing a docpack.
   sections, ID conventions, quality gate.
 - `references/work-activity-record.md` — the per-change record: fields, what is
   automatic, what the agent adds as a note, ledger and board.
-- `infra/scripts/utils/docpack_coverage.py` — coverage checker
-  (`task docpack:check`).
-- `infra/scripts/docpack/make_pdfs.sh` and `build_html.py` — PDF pipeline
+- `platform-ops-cli` `infra/scripts/utils/docpack_coverage.py` — coverage
+  checker (`task docpack:check`); `docpack_sections.py` next to it holds the
+  required-section rules per doc type (keep them in step with
+  `references/doc-standard.md`).
+- `platform-ops-cli` `infra/scripts/docpack/make_pdfs.sh` and `build_html.py` — PDF pipeline
   (`task docpack:build`); needs Playwright headless Chromium and Sarabun
   fonts in `.runtime/fonts` (or `FONT_DIR`).
