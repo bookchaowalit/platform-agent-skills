@@ -99,6 +99,9 @@ def relayed(host: str, timeout: float = DEADLINE_SECONDS) -> str | None:
             [
                 ssh,
                 "-T",
+                # No agent or X11 forwarding either: the lookup only runs one command.
+                "-a",
+                "-x",
                 "-o",
                 "BatchMode=yes",
                 "-o",
@@ -108,6 +111,10 @@ def relayed(host: str, timeout: float = DEADLINE_SECONDS) -> str | None:
                 "RemoteCommand=none",
                 "-o",
                 "ClearAllForwardings=yes",
+                "-o",
+                "SessionType=default",
+                "-o",
+                "StdinNull=no",
                 host,
                 f"python3 - {NO_RELAY}",
             ],

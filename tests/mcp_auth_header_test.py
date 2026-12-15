@@ -181,6 +181,10 @@ class HeaderHelperTest(unittest.TestCase):
         command = run.call_args.args[0]
         self.assertIn("RemoteCommand=none", command)
         self.assertIn("ClearAllForwardings=yes", command)
+        self.assertIn("-a", command)
+        self.assertIn("SessionType=default", command)
+        self.assertIn("StdinNull=no", command)
+        self.assertIn("-x", command)
         self.assertEqual(command[-2:], ["devbox", "python3 - --no-relay"])
         self.assertEqual(run.call_args.kwargs["errors"], "replace")
 
