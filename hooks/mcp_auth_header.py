@@ -5,8 +5,12 @@ The bearer comes from Infisical folder /mcp through the logged-in Infisical CLI 
 written to a config file. Claude Code hides credential-like environment variables from
 plugin helpers, and cloud sessions do not install plugins, so a cloud session adds the
 server itself with a literal ${SOLO_MCP_REMOTE_TOKEN} header (see the remote MCP README).
-Without the CLI or a login it prints {} and the server answers 401, so the tool hub simply
-stays unavailable.
+
+A machine with no Infisical login of its own (the Mac: keys are read on the development host)
+names that host's ssh alias in ~/.config/solo-empire/mcp-token-host. This helper then runs
+itself there over ssh and passes the header on; the token only crosses the ssh connection and
+is not written anywhere. Without a token from either place it prints {} and the server
+answers 401, so the tool hub simply stays unavailable.
 """
 
 from __future__ import annotations
@@ -16,9 +20,15 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 ENV_FILE = Path.home() / ".config" / "solo-empire" / "environment.sh"
+HOST_FILE = Path.home() / ".config" / "solo-empire" / "mcp-token-host"
+NO_RELAY = "--no-relay"
+# An ssh alias only: a value starting with "-" would be read by ssh as an option.
+HOST = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,62}")
+BEARER = re.compile(r"Bearer [\x21-\x7e]{1,4096}")
 
 
 def infisical_project() -> str | None:
@@ -64,9 +74,55 @@ def token() -> str | None:
     return value if result.returncode == 0 and value else None
 
 
-def main() -> int:
+def relay_host() -> str | None:
+    try:
+        value = HOST_FILE.read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    return value if HOST.fullmatch(value) else None
+
+
+def relayed(host: str) -> str | None:
+    """The Authorization value from this same helper run on ``host`` (it never relays again)."""
+    ssh = shutil.which("ssh")
+    if not ssh:
+        return None
+    try:
+        result = subprocess.run(
+            [
+                ssh,
+                "-T",
+                "-o",
+                "BatchMode=yes",
+                "-o",
+                "ConnectTimeout=8",
+                host,
+                f"python3 - {NO_RELAY}",
+            ],
+            input=Path(__file__).read_text(encoding="utf-8"),
+            capture_output=True,
+            text=True,
+            timeout=25,
+            check=False,
+        )
+        header = json.loads(result.stdout) if result.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    value = header.get("Authorization") if isinstance(header, dict) else None
+    return value if isinstance(value, str) and BEARER.fullmatch(value) else None
+
+
+def header(argv: list[str]) -> dict[str, str]:
     value = token()
-    print(json.dumps({"Authorization": f"Bearer {value}"} if value else {}))
+    if value:
+        return {"Authorization": f"Bearer {value}"}
+    host = None if NO_RELAY in argv else relay_host()
+    value = relayed(host) if host else None
+    return {"Authorization": value} if value else {}
+
+
+def main() -> int:
+    print(json.dumps(header(sys.argv[1:])))
     return 0
 
 

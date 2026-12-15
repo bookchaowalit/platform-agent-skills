@@ -1,0 +1,115 @@
+"""The tool hub header helper: local Infisical first, else one ssh relay, never a second hop."""
+
+import importlib.util
+import io
+import json
+import pathlib
+import subprocess
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from typing import Any
+from unittest import mock
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SPEC = importlib.util.spec_from_file_location(
+    "mcp_auth_header", ROOT / "hooks" / "mcp_auth_header.py"
+)
+assert SPEC and SPEC.loader
+helper = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(helper)
+
+
+def done(stdout: str, code: int = 0) -> subprocess.CompletedProcess[str]:
+    return subprocess.CompletedProcess([], code, stdout=stdout, stderr="")
+
+
+class HeaderHelperTest(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.host_file = pathlib.Path(folder.name) / "mcp-token-host"
+        patches: list[Any] = [
+            mock.patch.object(helper, "HOST_FILE", self.host_file),
+            mock.patch.object(helper, "token", return_value=None),
+            mock.patch.object(helper.shutil, "which", return_value="/usr/bin/ssh"),
+        ]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def run_main(
+        self, argv: list[str], ssh: object
+    ) -> tuple[dict[str, str], mock.Mock]:
+        out = io.StringIO()
+        with (
+            mock.patch.object(helper.subprocess, "run", side_effect=ssh) as run,
+            mock.patch.object(helper.sys, "argv", ["helper", *argv]),
+            redirect_stdout(out),
+        ):
+            self.assertEqual(helper.main(), 0)
+        return json.loads(out.getvalue()), run
+
+    def test_local_token_wins_and_ssh_is_not_called(self) -> None:
+        self.host_file.write_text("devbox\n")
+        with mock.patch.object(helper, "token", return_value="abc"):
+            header, run = self.run_main([], lambda *a, **k: done("{}"))
+        self.assertEqual(header, {"Authorization": "Bearer abc"})
+        run.assert_not_called()
+
+    def test_no_token_and_no_host_file_prints_empty(self) -> None:
+        header, run = self.run_main([], lambda *a, **k: done("{}"))
+        self.assertEqual(header, {})
+        run.assert_not_called()
+
+    def test_relay_runs_this_helper_on_the_named_host_once(self) -> None:
+        self.host_file.write_text("devbox\n")
+        header, run = self.run_main(
+            [], lambda *a, **k: done('{"Authorization": "Bearer remote-token"}\n')
+        )
+        self.assertEqual(header, {"Authorization": "Bearer remote-token"})
+        command = run.call_args.args[0]
+        self.assertEqual(command[0], "/usr/bin/ssh")
+        self.assertIn("BatchMode=yes", command)
+        self.assertEqual(command[-2:], ["devbox", "python3 - --no-relay"])
+        self.assertIn("def relayed", run.call_args.kwargs["input"])
+
+    def test_the_relayed_run_never_relays_again(self) -> None:
+        self.host_file.write_text("devbox\n")
+        header, run = self.run_main(["--no-relay"], lambda *a, **k: done("{}"))
+        self.assertEqual(header, {})
+        run.assert_not_called()
+
+    def test_a_host_that_ssh_would_read_as_an_option_is_refused(self) -> None:
+        for value in ("-oProxyCommand=id", "dev box", "a;b", "", "x" * 64):
+            self.host_file.write_text(value)
+            self.assertIsNone(helper.relay_host(), value)
+        header, run = self.run_main([], lambda *a, **k: done("{}"))
+        self.assertEqual(header, {})
+        run.assert_not_called()
+
+    def test_bad_relay_output_prints_empty(self) -> None:
+        self.host_file.write_text("devbox")
+        replies = [
+            done("not json"),
+            done("[]"),
+            done('{"Authorization": "Basic abc"}'),
+            done('{"Authorization": "Bearer a b"}'),
+            done('{"Authorization": "Bearer ok"}', code=255),
+        ]
+        for reply in replies:
+            header, _ = self.run_main([], lambda *a, reply=reply, **k: reply)
+            self.assertEqual(header, {}, reply.stdout)
+
+    def test_ssh_failure_prints_empty(self) -> None:
+        self.host_file.write_text("devbox")
+
+        def boom(*args: object, **kwargs: object) -> None:
+            raise subprocess.TimeoutExpired("ssh", 25)
+
+        header, _ = self.run_main([], boom)
+        self.assertEqual(header, {})
+
+
+if __name__ == "__main__":
+    unittest.main()
