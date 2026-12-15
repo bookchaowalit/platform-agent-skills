@@ -71,6 +71,7 @@ def token(timeout: float = DEADLINE_SECONDS) -> str | None:
             ],
             capture_output=True,
             text=True,
+            errors="replace",
             timeout=timeout,
             check=False,
         )
@@ -102,12 +103,18 @@ def relayed(host: str, timeout: float = DEADLINE_SECONDS) -> str | None:
                 "BatchMode=yes",
                 "-o",
                 f"ConnectTimeout={max(1, int(timeout))}",
+                # The alias may be set up for interactive use (tmux, tunnels): none of it applies here.
+                "-o",
+                "RemoteCommand=none",
+                "-o",
+                "ClearAllForwardings=yes",
                 host,
                 f"python3 - {NO_RELAY}",
             ],
             input=Path(__file__).read_text(encoding="utf-8"),
             capture_output=True,
             text=True,
+            errors="replace",
             timeout=timeout,
             check=False,
         )

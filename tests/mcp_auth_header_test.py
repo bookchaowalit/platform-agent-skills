@@ -172,6 +172,18 @@ class HeaderHelperTest(unittest.TestCase):
                 )
         self.assertEqual(header, {"Authorization": "Bearer t"})
 
+    def test_ssh_ignores_the_alias_interactive_settings_and_bad_bytes(self) -> None:
+        self.host_file.write_text("devbox")
+        header, run = self.run_main(
+            [], lambda *a, **k: done('{"Authorization": "Bearer t"}')
+        )
+        self.assertEqual(header, {"Authorization": "Bearer t"})
+        command = run.call_args.args[0]
+        self.assertIn("RemoteCommand=none", command)
+        self.assertIn("ClearAllForwardings=yes", command)
+        self.assertEqual(command[-2:], ["devbox", "python3 - --no-relay"])
+        self.assertEqual(run.call_args.kwargs["errors"], "replace")
+
     def test_ssh_failure_prints_empty(self) -> None:
         self.host_file.write_text("devbox")
 
