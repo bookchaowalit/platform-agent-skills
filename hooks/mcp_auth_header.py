@@ -42,7 +42,7 @@ def infisical_project() -> str | None:
         return os.environ["INFISICAL_PROJECT_ID"]
     try:
         text = ENV_FILE.read_text(encoding="utf-8")
-    except OSError:
+    except (OSError, UnicodeError):
         return None
     match = re.search(r"INFISICAL_PROJECT_ID=[\"']?([\w-]+)", text)
     return match.group(1) if match else None
@@ -111,8 +111,15 @@ def relayed(host: str, timeout: float = DEADLINE_SECONDS) -> str | None:
             timeout=timeout,
             check=False,
         )
-        header = json.loads(result.stdout) if result.returncode == 0 else None
     except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    if result.returncode != 0:
+        return None
+    # The remote login shell may print a greeting first: the helper's answer is the last line.
+    lines = result.stdout.strip().splitlines()
+    try:
+        header = json.loads(lines[-1]) if lines else None
+    except ValueError:
         return None
     value = header.get("Authorization") if isinstance(header, dict) else None
     return value if isinstance(value, str) and BEARER.fullmatch(value) else None

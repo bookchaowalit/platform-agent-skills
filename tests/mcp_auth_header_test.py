@@ -145,6 +145,33 @@ class HeaderHelperTest(unittest.TestCase):
         self.assertEqual(header, {"Authorization": "Bearer abc"})
         local.assert_called_once_with(helper.DEADLINE_SECONDS)
 
+    def test_remote_shell_greeting_before_the_answer_is_ignored(self) -> None:
+        self.host_file.write_text("devbox")
+        out = 'Welcome to devbox\nlast login: today\n{"Authorization": "Bearer t"}\n'
+        header, _ = self.run_main([], lambda *a, **k: done(out))
+        self.assertEqual(header, {"Authorization": "Bearer t"})
+        # Only the last line counts: an answer followed by other text is refused.
+        header, _ = self.run_main(
+            [], lambda *a, **k: done('{"Authorization": "Bearer t"}\nbye\n')
+        )
+        self.assertEqual(header, {})
+
+    def test_an_undecodable_local_env_file_still_tries_the_relay(self) -> None:
+        self.host_file.write_text("devbox")
+        with tempfile.TemporaryDirectory() as directory:
+            env_file = pathlib.Path(directory) / "environment.sh"
+            env_file.write_bytes(b"\xff\xfeINFISICAL_PROJECT_ID=x")
+            with (
+                mock.patch.object(helper, "ENV_FILE", env_file),
+                mock.patch.dict(helper.os.environ, {}, clear=False),
+            ):
+                helper.os.environ.pop("INFISICAL_PROJECT_ID", None)
+                self.assertIsNone(helper.infisical_project())
+                header, _ = self.run_main(
+                    [], lambda *a, **k: done('{"Authorization": "Bearer t"}')
+                )
+        self.assertEqual(header, {"Authorization": "Bearer t"})
+
     def test_ssh_failure_prints_empty(self) -> None:
         self.host_file.write_text("devbox")
 
