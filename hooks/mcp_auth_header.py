@@ -21,11 +21,17 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ENV_FILE = Path.home() / ".config" / "solo-empire" / "environment.sh"
 HOST_FILE = Path.home() / ".config" / "solo-empire" / "mcp-token-host"
 NO_RELAY = "--no-relay"
+# Claude Code waits 10 seconds for a headersHelper. Both lookups share this budget, and the
+# local one leaves room for the relay when a relay host is named.
+DEADLINE_SECONDS = 9.0
+LOCAL_SHARE_SECONDS = 3.0
+MIN_SECONDS = 0.5
 # An ssh alias only: a value starting with "-" would be read by ssh as an option.
 HOST = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,62}")
 BEARER = re.compile(r"Bearer [\x21-\x7e]{1,4096}")
@@ -42,7 +48,7 @@ def infisical_project() -> str | None:
     return match.group(1) if match else None
 
 
-def token() -> str | None:
+def token(timeout: float = DEADLINE_SECONDS) -> str | None:
     cli = shutil.which("infisical") or str(Path.home() / ".local" / "bin" / "infisical")
     project = infisical_project()
     if not project or not Path(cli).exists():
@@ -65,7 +71,7 @@ def token() -> str | None:
             ],
             capture_output=True,
             text=True,
-            timeout=20,
+            timeout=timeout,
             check=False,
         )
     except (OSError, subprocess.SubprocessError):
@@ -77,12 +83,12 @@ def token() -> str | None:
 def relay_host() -> str | None:
     try:
         value = HOST_FILE.read_text(encoding="utf-8").strip()
-    except OSError:
+    except (OSError, UnicodeError):
         return None
     return value if HOST.fullmatch(value) else None
 
 
-def relayed(host: str) -> str | None:
+def relayed(host: str, timeout: float = DEADLINE_SECONDS) -> str | None:
     """The Authorization value from this same helper run on ``host`` (it never relays again)."""
     ssh = shutil.which("ssh")
     if not ssh:
@@ -95,14 +101,14 @@ def relayed(host: str) -> str | None:
                 "-o",
                 "BatchMode=yes",
                 "-o",
-                "ConnectTimeout=8",
+                f"ConnectTimeout={max(1, int(timeout))}",
                 host,
                 f"python3 - {NO_RELAY}",
             ],
             input=Path(__file__).read_text(encoding="utf-8"),
             capture_output=True,
             text=True,
-            timeout=25,
+            timeout=timeout,
             check=False,
         )
         header = json.loads(result.stdout) if result.returncode == 0 else None
@@ -113,11 +119,13 @@ def relayed(host: str) -> str | None:
 
 
 def header(argv: list[str]) -> dict[str, str]:
-    value = token()
+    started = time.monotonic()
+    host = None if NO_RELAY in argv else relay_host()
+    value = token(LOCAL_SHARE_SECONDS if host else DEADLINE_SECONDS)
     if value:
         return {"Authorization": f"Bearer {value}"}
-    host = None if NO_RELAY in argv else relay_host()
-    value = relayed(host) if host else None
+    left = DEADLINE_SECONDS - (time.monotonic() - started)
+    value = relayed(host, left) if host and left >= MIN_SECONDS else None
     return {"Authorization": value} if value else {}
 
 

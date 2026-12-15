@@ -101,6 +101,50 @@ class HeaderHelperTest(unittest.TestCase):
             header, _ = self.run_main([], lambda *a, reply=reply, **k: reply)
             self.assertEqual(header, {}, reply.stdout)
 
+    def test_a_host_file_that_is_not_utf8_is_refused(self) -> None:
+        self.host_file.write_bytes("devbox".encode("utf-16"))
+        self.assertIsNone(helper.relay_host())
+        header, run = self.run_main([], lambda *a, **k: done("{}"))
+        self.assertEqual(header, {})
+        run.assert_not_called()
+
+    def test_both_lookups_fit_one_deadline(self) -> None:
+        self.host_file.write_text("devbox")
+        clock = iter([100.0, 103.0])
+        with (
+            mock.patch.object(
+                helper.time, "monotonic", side_effect=lambda: next(clock)
+            ),
+            mock.patch.object(helper, "token", return_value=None) as local,
+        ):
+            header, run = self.run_main(
+                [], lambda *a, **k: done('{"Authorization": "Bearer t"}')
+            )
+        self.assertEqual(header, {"Authorization": "Bearer t"})
+        # With a relay host the local read gets a share, and the relay gets what is left of 9 s.
+        local.assert_called_once_with(helper.LOCAL_SHARE_SECONDS)
+        self.assertEqual(run.call_args.kwargs["timeout"], 6.0)
+        self.assertIn("ConnectTimeout=6", run.call_args.args[0])
+        self.assertLessEqual(helper.DEADLINE_SECONDS, 9.5)
+
+    def test_no_time_left_skips_the_relay(self) -> None:
+        self.host_file.write_text("devbox")
+        clock = iter([100.0, 108.8])
+        with mock.patch.object(
+            helper.time, "monotonic", side_effect=lambda: next(clock)
+        ):
+            header, run = self.run_main(
+                [], lambda *a, **k: done('{"Authorization": "Bearer t"}')
+            )
+        self.assertEqual(header, {})
+        run.assert_not_called()
+
+    def test_without_a_relay_host_the_local_read_has_the_whole_deadline(self) -> None:
+        with mock.patch.object(helper, "token", return_value="abc") as local:
+            header, _ = self.run_main([], lambda *a, **k: done("{}"))
+        self.assertEqual(header, {"Authorization": "Bearer abc"})
+        local.assert_called_once_with(helper.DEADLINE_SECONDS)
+
     def test_ssh_failure_prints_empty(self) -> None:
         self.host_file.write_text("devbox")
 
