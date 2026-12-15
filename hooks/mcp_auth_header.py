@@ -27,9 +27,11 @@ from pathlib import Path
 ENV_FILE = Path.home() / ".config" / "solo-empire" / "environment.sh"
 HOST_FILE = Path.home() / ".config" / "solo-empire" / "mcp-token-host"
 NO_RELAY = "--no-relay"
-# Claude Code waits 10 seconds for a headersHelper. Both lookups share this budget, and the
-# local one leaves room for the relay when a relay host is named.
+# Claude Code waits 10 seconds for a headersHelper. With a relay host named, both lookups share
+# this budget and the local one leaves room for the relay.
 DEADLINE_SECONDS = 9.0
+# With no relay host the local lookup keeps the time it always had.
+LOCAL_ONLY_SECONDS = 20.0
 LOCAL_SHARE_SECONDS = 3.0
 MIN_SECONDS = 0.5
 # An ssh alias only: a value starting with "-" would be read by ssh as an option.
@@ -48,7 +50,7 @@ def infisical_project() -> str | None:
     return match.group(1) if match else None
 
 
-def token(timeout: float = DEADLINE_SECONDS) -> str | None:
+def token(timeout: float = LOCAL_ONLY_SECONDS) -> str | None:
     cli = shutil.which("infisical") or str(Path.home() / ".local" / "bin" / "infisical")
     project = infisical_project()
     if not project or not Path(cli).exists():
@@ -135,14 +137,17 @@ def relayed(host: str, timeout: float = DEADLINE_SECONDS) -> str | None:
         header = json.loads(lines[-1]) if lines else None
     except ValueError:
         return None
-    value = header.get("Authorization") if isinstance(header, dict) else None
+    # Exactly one field: an answer that carries anything beside the header is refused.
+    if not isinstance(header, dict) or set(header) != {"Authorization"}:
+        return None
+    value = header["Authorization"]
     return value if isinstance(value, str) and BEARER.fullmatch(value) else None
 
 
 def header(argv: list[str]) -> dict[str, str]:
     started = time.monotonic()
     host = None if NO_RELAY in argv else relay_host()
-    value = token(LOCAL_SHARE_SECONDS if host else DEADLINE_SECONDS)
+    value = token(LOCAL_SHARE_SECONDS if host else LOCAL_ONLY_SECONDS)
     if value:
         return {"Authorization": f"Bearer {value}"}
     left = DEADLINE_SECONDS - (time.monotonic() - started)
