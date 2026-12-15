@@ -140,12 +140,11 @@ class HeaderHelperTest(unittest.TestCase):
         self.assertEqual(header, {})
         run.assert_not_called()
 
-    def test_without_a_relay_host_the_local_read_keeps_its_20_seconds(self) -> None:
+    def test_without_a_relay_host_the_local_read_has_the_whole_deadline(self) -> None:
         with mock.patch.object(helper, "token", return_value="abc") as local:
             header, _ = self.run_main([], lambda *a, **k: done("{}"))
         self.assertEqual(header, {"Authorization": "Bearer abc"})
-        local.assert_called_once_with(helper.LOCAL_ONLY_SECONDS)
-        self.assertEqual(helper.LOCAL_ONLY_SECONDS, 20.0)
+        local.assert_called_once_with(helper.DEADLINE_SECONDS)
 
     def test_remote_shell_greeting_before_the_answer_is_ignored(self) -> None:
         self.host_file.write_text("devbox")
