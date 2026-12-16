@@ -16,7 +16,7 @@ repo ไม่มี `specs/`; requirement มาจาก PRODUCT.md (Capabilit
 | R-09 | UI audit rules, baseline diff, cross-browser, a11y/perf, login session, inner scroller | qa-testing/scripts/*.mjs, ux-review/scripts/ui_states.mjs | tests/ui_*_fixture_test.mjs (7 ไฟล์) | **gap**: Taskfile เท่านั้น และ skip (exit 0) เมื่อไม่มี Playwright |
 | R-10 | flow-video read-only by default | flow-video/scripts/flow_video.mjs | tests/flow_video_fixture_test.mjs | **gap**: Taskfile เท่านั้น, skip เมื่อไม่มี Playwright |
 | R-11 | ไม่มี secrets ใน package (PRODUCT.md Constraints) | — | — | ci.yml `security` (gitleaks) |
-| R-12 | tool hub token ไม่ถูกเก็บใน config (README Tool hub) | hooks/mcp_auth_header.py | **ไม่มี test** (gap) | — |
+| R-12 | tool hub token ไม่ถูกเก็บใน config (README Tool hub) | hooks/mcp_auth_header.py | tests/mcp_auth_header_test.py | — |
 | R-13 | Python validators type-checked + lint (PRODUCT.md Operating Context) | pyproject.toml `[tool.mypy]`, `[tool.ruff]` | — | ci-python steps Lint (Ruff) + Typecheck (mypy) |
 | R-14 | วัดจำนวน request ที่ agent พลาด gate (PRODUCT.md Measures) | — | — | **gap**: `[ต้องยืนยัน]` ไม่มีที่บันทึก |
 

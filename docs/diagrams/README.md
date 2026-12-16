@@ -47,6 +47,6 @@ ops records อ้างเป็น `ops record: <file-stem> (2026-11-03)`
 1. `main` ไม่มี branch protection / ruleset ขณะที่ plugin ไม่มี version → ทุก push ถึงทุกเครื่อง (13, 18)
 2. CI ไม่รัน `tests/ui_review_gate_test.py` และ Node fixture tests ที่ `task check` รัน (04, 15, 17)
 3. hooks.json match แค่ `Bash` แม้ gate รองรับ `PowerShell` (13, ADR-0003)
-4. `mcp_auth_header.py` ไม่มี test (17, ADR-0004)
+4. (ปิดแล้ว 2026-12-15) `mcp_auth_header.py` มี test: tests/mcp_auth_header_test.py
 5. central ADR-0003 / ops record hosted-shared-services ยังระบุ Codex review Stop gate ใน plugin ซึ่งไม่มีแล้ว (05)
 6. README default ของ `SOLO_ARCHITECTURE_ROOT` (`../architecture-docs`) ไม่ตรงกับโค้ด (`../solo-architecture`) (07)
