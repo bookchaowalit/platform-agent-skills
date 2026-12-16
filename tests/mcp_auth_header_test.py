@@ -96,6 +96,9 @@ class HeaderHelperTest(unittest.TestCase):
             done('{"Authorization": "Basic abc"}'),
             done('{"Authorization": "Bearer a b"}'),
             done('{"Authorization": "Bearer ok", "X-Other": "1"}'),
+            done('{"Authorization": "Bearer ok", "Authorization": "Bearer ok"}'),
+            done('{"Authorization": "Basic abc", "Authorization": "Bearer ok"}'),
+            done('[["Authorization", "Bearer ok"]]'),
             done('{"Authorization": "Bearer ok"}', code=255),
         ]
         for reply in replies:

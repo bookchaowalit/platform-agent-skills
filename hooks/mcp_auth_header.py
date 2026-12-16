@@ -134,14 +134,18 @@ def relayed(host: str, timeout: float = DEADLINE_SECONDS) -> str | None:
         return None
     # The remote login shell may print a greeting first: the helper's answer is the last line.
     lines = result.stdout.strip().splitlines()
+    # Parsed as pairs: a dict would silently keep the last of two fields with the same name.
     try:
-        header = json.loads(lines[-1]) if lines else None
+        pairs = json.loads(lines[-1], object_pairs_hook=list) if lines else None
     except ValueError:
         return None
-    # Exactly one field: an answer that carries anything beside the header is refused.
-    if not isinstance(header, dict) or set(header) != {"Authorization"}:
+    # Exactly one field, once: anything beside the header, or the header twice, is refused.
+    if not isinstance(pairs, list) or len(pairs) != 1:
         return None
-    value = header["Authorization"]
+    pair = pairs[0]
+    if not isinstance(pair, tuple) or pair[0] != "Authorization":
+        return None
+    value = pair[1]
     return value if isinstance(value, str) and BEARER.fullmatch(value) else None
 
 
