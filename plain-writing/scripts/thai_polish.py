@@ -74,33 +74,65 @@ def lost_facts(before: str, after: str) -> list[str]:
     after_urls = set(URL.findall(after))
     lost = [u for u in dict.fromkeys(URL.findall(before)) if u not in after_urls]
     text_wo_urls = URL.sub(" ", before)
-    lost += [n for n in dict.fromkeys(NUMBER.findall(text_wo_urls)) if norm(n) not in after_numbers]
+    lost += [
+        n
+        for n in dict.fromkeys(NUMBER.findall(text_wo_urls))
+        if norm(n) not in after_numbers
+    ]
     return lost
 
 
 def run_agy(prompt: str, model: str, timeout: int) -> str:
     agy = shutil.which("agy")
     if not agy:
-        raise FileNotFoundError("agy is not on PATH: run this on the Mac, where Antigravity is logged in")
-    r = subprocess.run([agy, "--mode", "plan", "--model", model, "--output-format", "text", "-p", prompt],
-                       capture_output=True, text=True, timeout=timeout, check=False, encoding="utf-8")
+        raise FileNotFoundError(
+            "agy is not on PATH: run this on the Mac, where Antigravity is logged in"
+        )
+    r = subprocess.run(
+        [
+            agy,
+            "--mode",
+            "plan",
+            "--model",
+            model,
+            "--output-format",
+            "text",
+            "-p",
+            prompt,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
+        encoding="utf-8",
+    )
     if r.returncode != 0 or not r.stdout.strip():
-        raise RuntimeError(f"agy exited {r.returncode}: {(r.stderr or r.stdout).strip()[-400:]}")
+        raise RuntimeError(
+            f"agy exited {r.returncode}: {(r.stderr or r.stdout).strip()[-400:]}"
+        )
     return r.stdout
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("source", type=Path, help="Markdown or text file in Thai")
-    ap.add_argument("--public", action="store_true",
-                    help="the text may go to Google (no client, company or private data)")
+    ap.add_argument(
+        "--public",
+        action="store_true",
+        help="the text may go to Google (no client, company or private data)",
+    )
     ap.add_argument("--type", choices=TYPES, default="generic")
-    ap.add_argument("--out", type=Path, help="default: <name>.polished<suffix> beside the source")
+    ap.add_argument(
+        "--out", type=Path, help="default: <name>.polished<suffix> beside the source"
+    )
     ap.add_argument("--timeout", type=int, default=600)
     a = ap.parse_args(argv)
     if not a.public:
-        print("ไม่ส่ง: ข้อความจะไปที่ Google (agy) ใส่ --public เมื่อข้อความเผยแพร่ได้ "
-              "และไม่มีข้อมูลลูกค้า ข้อมูลบริษัท หรือข้อมูลส่วนตัว", file=sys.stderr)
+        print(
+            "ไม่ส่ง: ข้อความจะไปที่ Google (agy) ใส่ --public เมื่อข้อความเผยแพร่ได้ "
+            "และไม่มีข้อมูลลูกค้า ข้อมูลบริษัท หรือข้อมูลส่วนตัว",
+            file=sys.stderr,
+        )
         return 2
     try:
         text = a.source.read_text(encoding="utf-8")
@@ -113,11 +145,15 @@ def main(argv: list[str] | None = None) -> int:
     rules = RULES.read_text(encoding="utf-8") if RULES.is_file() else ""
     model = os.environ.get("THAI_POLISH_MODEL", "").strip() or DEFAULT_MODEL
     try:
-        polished = clean_output(run_agy(build_prompt(text, a.type, rules), model, a.timeout))
+        polished = clean_output(
+            run_agy(build_prompt(text, a.type, rules), model, a.timeout)
+        )
     except (FileNotFoundError, RuntimeError, subprocess.TimeoutExpired) as exc:
         print(str(exc), file=sys.stderr)
         return 3
-    out = a.out or a.source.with_name(f"{a.source.stem}.polished{a.source.suffix or '.md'}")
+    out = a.out or a.source.with_name(
+        f"{a.source.stem}.polished{a.source.suffix or '.md'}"
+    )
     out.write_text(polished, encoding="utf-8")
     before = check_writing.check_text(text, a.type, str(a.source))
     after = check_writing.check_text(polished, a.type, str(out))

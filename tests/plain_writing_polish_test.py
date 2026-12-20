@@ -32,15 +32,21 @@ class PolishTests(unittest.TestCase):
 
     def fake_agy(self, reply: str, code: int = 0) -> None:
         path = self.bin / "agy"
-        body = (f"#!/bin/sh\necho \"$@\" > \"$(dirname \"$0\")/args\"\n"
-                f"cat <<'EOF'\n{reply}\nEOF\nexit {code}\n")
+        body = (
+            f'#!/bin/sh\necho "$@" > "$(dirname "$0")/args"\n'
+            f"cat <<'EOF'\n{reply}\nEOF\nexit {code}\n"
+        )
         path.write_text(body, encoding="utf-8")
         path.chmod(path.stat().st_mode | stat.S_IEXEC)
 
     def run_main(self, *args: str) -> tuple[int, str, str]:
         out, err = io.StringIO(), io.StringIO()
         env = {"PATH": os.pathsep.join([str(self.bin), "/usr/bin", "/bin"])}
-        with mock.patch.dict(os.environ, env), redirect_stdout(out), redirect_stderr(err):
+        with (
+            mock.patch.dict(os.environ, env),
+            redirect_stdout(out),
+            redirect_stderr(err),
+        ):
             code = thai_polish.main(list(args))
         return code, out.getvalue(), err.getvalue()
 
@@ -49,10 +55,14 @@ class PolishTests(unittest.TestCase):
         code, _, err = self.run_main(str(self.src))
         self.assertEqual(code, 2)
         self.assertIn("--public", err)
-        self.assertFalse((self.bin / "args").exists(), "nothing may be sent without --public")
+        self.assertFalse(
+            (self.bin / "args").exists(), "nothing may be sent without --public"
+        )
 
     def test_writes_polished_file_in_plan_mode(self) -> None:
-        self.fake_agy("```\nทีมตรวจระบบ 1250 เครื่องแล้ว พบปัญหา 3 จุด ดูที่ https://example.com/r\n```")
+        self.fake_agy(
+            "```\nทีมตรวจระบบ 1250 เครื่องแล้ว พบปัญหา 3 จุด ดูที่ https://example.com/r\n```"
+        )
         code, out, _ = self.run_main(str(self.src), "--public", "--type", "status")
         self.assertEqual(code, 0, out)
         polished = (self.dir / "draft.polished.md").read_text(encoding="utf-8")
