@@ -33,6 +33,10 @@ needs before it goes out.
 5. Fix every `ต้องแก้` (high) finding and most `ควรแก้` (medium) ones by
    rewriting the sentence, not by swapping in a synonym that the next reader
    will spot the same way. Run the checker again.
+   For Thai text that may be public (posts, captions, the owner's own
+   documents), a Gemini pass usually reads more natural than a hand fix; on
+   the Mac run `python3 plain-writing/scripts/thai_polish.py draft.md --public
+   --type post` and read the `.polished` file it writes.
 6. Read the result once as the reader. The checker cannot judge facts, tone
    for this reader, or whether the ask is clear; that part is yours.
 7. To send it as a file, export it; the exporter runs the checker first and
@@ -87,11 +91,18 @@ needs before it goes out.
 - A blank template to fill in Word → `--type template` (or `status: template`
   in frontmatter); placeholders are allowed and the header says it is a
   template.
+- Thai polish with `thai_polish.py` sends the text to Google (Antigravity
+  `agy`): only text that may be public or is the owner's own, never client
+  data, company (NexaTech) material, keys or personal records. Exit 1 means a
+  number or link went missing: put it back by hand. Run the checker on the
+  result and read it as the reader before using it.
 - Sending, uploading or posting the exported file is the owner's call.
 
 ## Resources
 
 - `scripts/check_writing.py` — run on any draft before it goes out.
+- `scripts/thai_polish.py` — Gemini rewrites Thai so it reads natural, keeps
+  every number and link (Mac only, `--public` required).
 - `scripts/export_doc.py` — turn a checked Markdown document or template into
   DOCX and PDF with the layout of its type (`doc_model.py` reads the Markdown).
 - `references/export.md` — read before exporting: layouts, frontmatter keys,
