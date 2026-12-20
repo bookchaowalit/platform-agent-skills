@@ -38,7 +38,7 @@ TYPES = ("report", "proposal", "memo", "email", "status", "post", "generic")
 
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 URL = re.compile(r"https?://[^\s)>\]]+")
-FENCE = re.compile(r"^```[a-zA-Z]*\n(.*)\n```\s*$", re.S)
+FENCE = re.compile(r"^```[a-zA-Z]*\n(.*)\n```\s*$", re.DOTALL)
 
 
 def build_prompt(text: str, doc_type: str, rules: str) -> str:

@@ -15,7 +15,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "plain-writing" / "scripts"))
 
-import thai_polish  # noqa: E402
+import thai_polish
 
 STIFF = "ทีมงานได้ทำการตรวจสอบระบบ 1,250 เครื่อง ซึ่งพบปัญหา 3 จุด ดูที่ https://example.com/r\n"
 
