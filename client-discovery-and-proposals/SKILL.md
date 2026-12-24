@@ -14,7 +14,7 @@ Convert vague interest into a decision-ready offer without overpromising or doin
 3. Qualify fit against Solo Empire capabilities, evidence, capacity, urgency, access to the client, and expected value. Do not claim experience or results that are not verified.
 4. Offer the smallest useful engagement. Define deliverables, exclusions, client responsibilities, dependencies, milestones, acceptance criteria, change handling, and support boundary.
 5. Prepare proposal options when useful: a focused starting scope, a fuller scope, and explicit tradeoffs in time, risk, and price.
-6. Draft a proposal with executive summary, outcome, approach, scope, timeline, assumptions, risks, price and payment milestones, proof, validity period, and a clear next step.
+6. Prepare the price, payment milestones, and quote with `finance-and-legal`, and get the owner's approval of the price. Then draft a proposal with executive summary, outcome, approach, scope, timeline, assumptions, risks, price and payment milestones, proof, validity period, and a clear next step.
 7. Review for feasibility, margin, privacy, security, and contractual risk. Use approved legal templates or obtain professional advice for legal or tax questions.
 8. Keep the proposal as draft until the user authorizes external sending. Log the opportunity, next action, owner, and follow-up date in the appropriate CRM or dashboard.
 

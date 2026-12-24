@@ -1,0 +1,4 @@
+interface:
+  display_name: "Finance and Legal"
+  short_description: "Quotes, contracts, invoices, reconciliation, deadlines, close"
+  default_prompt: "Use $finance-and-legal to prepare or check a quote, contract, invoice, or payment record against its evidence and stop before anything is sent or paid."
