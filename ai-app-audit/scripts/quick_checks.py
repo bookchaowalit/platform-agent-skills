@@ -8,6 +8,7 @@ output as private as the source all the same, since odd text can look like a nam
 
 A clean result is not proof of safety: rules set in a dashboard, and SQL inside functions, DO blocks or
 strings, are not seen. A workspace lockfile is taken to cover every package under it.
+The order of statements is followed simply: read chains of renames and "if exists" by hand.
 
 Usage: quick_checks.py <app-folder>     (exit 0: checked, 2: not a folder)
 """
@@ -186,16 +187,18 @@ def read_tables(root: Path, sql: list[Path]) -> dict[str, Table]:
             elif kind == "drop":
                 tables.pop(name, None)
             elif kind == "rename":
-                if name in tables:
+                if name in tables and not tables[name].doubtful:
                     schema = name.split(".", 1)[0]
                     tables[f"{schema}.{plain(step['new'])}"] = tables.pop(name)
             elif kind == "policy":
                 table = tables.setdefault(name, Table(place))
-                table.doubtful = False
+                if step["verb"].lower() != "drop":
+                    table.doubtful = False
                 apply_policy(table, step, place)
             else:
-                doubtful = bool(IF_EXISTS.search(step.group()))
-                table = tables.setdefault(name, Table(place, doubtful=doubtful))
+                table = tables.setdefault(name, Table(place, doubtful=True))
+                if not IF_EXISTS.search(step.group()):
+                    table.doubtful = False
                 table.locked = kind == "enable"
     return tables
 
