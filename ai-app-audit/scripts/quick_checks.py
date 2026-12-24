@@ -6,7 +6,7 @@ policies open to everyone, keys named so that the build puts them in the browser
 source, and a missing lockfile. It never runs the app and never prints a value, only names and places.
 
 A clean result is not proof of safety: rules set in a dashboard, and SQL inside functions, DO blocks or
-strings, are not seen.
+strings, are not seen. A workspace lockfile is taken to cover every package under it.
 
 Usage: quick_checks.py <app-folder>     (exit 0: checked, 2: not a folder)
 """
@@ -42,8 +42,11 @@ LOCKFILES = {
     "bun.lock",
     "bun.lockb",
 }
-PUBLIC_NAME = r"(?:NEXT_PUBLIC|VITE|EXPO_PUBLIC|REACT_APP)_\w+"
-IN_CODE = re.compile(rf"\b{PUBLIC_NAME}")
+PUBLIC_NAME = r"(?:NEXT_PUBLIC|NUXT_PUBLIC|EXPO_PUBLIC|REACT_APP|VITE|PUBLIC)_\w+"
+# Read as env.NAME, env["NAME"], or { NAME } from env. Other text could be a value: leave it alone.
+IN_CODE = re.compile(
+    rf"(?:\benv\s*(?:\?\.|\.|\[\s*[\"'])|[{{,]\s*)(?P<name>{PUBLIC_NAME})(?=\W)"
+)
 # In an env file only the name before "=" is read, so a value can never be printed.
 IN_ENV = re.compile(
     rf"^[ \t]*(?:export[ \t]+)?(?P<name>{PUBLIC_NAME})[ \t]*=", re.MULTILINE
@@ -64,6 +67,11 @@ STEPS = {
         rf"(?P<name>{IDENT})\s+on\s+{TABLE}(?P<rest>[^;]*)",
     }.items()
 }
+# At the start of a statement only: inside a function definition it changes nothing here.
+SEARCH_PATH = re.compile(
+    r"(?:\A|;)\s*set\s+(?:session\s+|local\s+)?search_path\b(?!\s*(?:=|to)\s*public\s*;)",
+    re.IGNORECASE,
+)
 RULE = r"\s*\(\s*\(?\s*(?P<open>true\s*\)?\s*\))?"
 USING = re.compile(rf"\busing{RULE}", re.IGNORECASE)
 WITH_CHECK = re.compile(rf"\bwith\s+check{RULE}", re.IGNORECASE)
@@ -144,12 +152,19 @@ def apply_policy(table: Table, step: re.Match[str], place: Place) -> None:
     table.policies[name] = (place, opened)
 
 
-def read_tables(root: Path, paths: list[Path]) -> dict[str, Table]:
+def sql_groups(root: Path, paths: list[Path]) -> list[list[Path]]:
+    """One group per migrations folder, and one for the rest: a file outside a project's
+    migrations (test data, a second project, a schema export) must not change its result."""
+    groups: dict[str, list[Path]] = {}
+    for path in sorted(p for p in paths if p.suffix.lower() == ".sql"):
+        folder, found, _ = path.relative_to(root).as_posix().rpartition("migrations/")
+        groups.setdefault(folder + found, []).append(path)
+    return list(groups.values())
+
+
+def read_tables(root: Path, sql: list[Path]) -> dict[str, Table]:
     tables: dict[str, Table] = {}
-    sql = [p for p in paths if p.suffix.lower() == ".sql"]
-    # Test data and notes are not what the database runs, so migrations win when they exist.
-    sql = [p for p in sql if "migrations" in p.relative_to(root).parts] or sql
-    for path in sorted(sql):
+    for path in sql:
         # Migrations run in name order, so the last statement decides the state.
         text = SQL_TEXT.sub(blank, read(path))
         steps = [
@@ -178,7 +193,15 @@ def read_tables(root: Path, paths: list[Path]) -> dict[str, Table]:
 
 def check_sql(root: Path, paths: list[Path]) -> list[Finding]:
     findings = []
-    for name, table in read_tables(root, paths).items():
+    for path in paths:
+        if path.suffix.lower() == ".sql":
+            text = SQL_TEXT.sub(blank, read(path))
+            for match in SEARCH_PATH.finditer(text):
+                place = (path.relative_to(root).as_posix(), line_of(text, match.end()))
+                detail = "search_path changes here; read the tables after it by hand"
+                findings.append(finding("not-read", place, detail))
+    groups = [read_tables(root, sql) for sql in sql_groups(root, paths)]
+    for name, table in [item for tables in groups for item in tables.items()]:
         if not table.locked:
             detail = f"table {name}: row level security is not on in the SQL files"
             if not name.startswith("public."):
@@ -195,13 +218,10 @@ def check_sql(root: Path, paths: list[Path]) -> list[Finding]:
 
 def check_names(path: Path, name: str, env_file: bool) -> list[Finding]:
     text = read(path)
-    if env_file:
-        used = [(m.start("name"), m["name"]) for m in IN_ENV.finditer(text)]
-    else:
-        used = [(m.start(), m.group()) for m in IN_CODE.finditer(text)]
     findings = []
-    for offset, variable in used:
-        place = (name, line_of(text, offset))
+    for match in (IN_ENV if env_file else IN_CODE).finditer(text):
+        variable = match["name"]
+        place = (name, line_of(text, match.start("name")))
         if SENSITIVE.search(variable):
             detail = f"{variable}: this name puts its value in the page anyone can open"
             findings.append(finding("secret-in-browser", place, detail))

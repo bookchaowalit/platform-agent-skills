@@ -19,11 +19,12 @@ faults that are common in AI-built apps, and the client report.
    the owner to rotate it and do not use it.
 3. **Map the app in one page.** List pages, server functions, tables, sign-in method, outside services and
    what personal or payment data is held. Mark what the code shows and what the owner said.
-4. **Run the quick checks** on the copy. They read files only, and never print a value:
+4. **Run the quick checks** on the copy, from a folder of your own and never from inside the app's: a
+   `trivy.yaml` there would be loaded as your settings. They read files only:
 
    ```bash
    python3 ai-app-audit/scripts/quick_checks.py <app-folder>
-   gitleaks dir --redact <app-folder>
+   gitleaks dir --redact --ignore-gitleaks-allow <app-folder>
    trivy fs --scanners vuln,misconfig <app-folder>
    ```
 
@@ -33,7 +34,7 @@ faults that are common in AI-built apps, and the client report.
 
    Read any `.gitleaks.toml`, `.gitleaksignore` or `.trivyignore` in the folder first: they can hide
    findings. To look at the history, make your own clone from the hosting address and run
-   `gitleaks git --redact --log-opts=<commit> <own-clone>`. Never run a Git command inside a folder that
+   `gitleaks git --redact --ignore-gitleaks-allow --log-opts="-m <commit>" <own-clone>`. Never run a Git command inside a folder that
    arrived with its own `.git`: the settings in it can start programs on your machine.
 
    Do not install or run the app's own packages for this step. A tool that is missing or fails goes into
@@ -53,9 +54,9 @@ faults that are common in AI-built apps, and the client report.
 ## Tool licences
 
 - Gitleaks is MIT and Trivy is Apache-2.0: both may be used in paid work.
-- **Do not use the rules from the Semgrep registry in work for a client.** Their
-  [licence](https://semgrep.dev/legal/rules-license/) allows internal business use only. Rules you wrote
-  yourself are fine.
+- **Do not use rules under the Semgrep Rules License in work for a client.** That
+  [licence](https://semgrep.dev/legal/rules-license/) allows internal business use only. The registry also
+  holds rules by others under their own licences, and rules you wrote yourself are fine.
 - Read the licence of any other rule set or scanner before using it on someone else's app.
 
 ## Worked example

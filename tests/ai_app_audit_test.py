@@ -65,6 +65,16 @@ class QuickChecks(unittest.TestCase):
         app = {"db/migrations/1.sql": TABLE, "test/9.sql": LOCK}
         self.assertEqual(checks(app), OPEN)
 
+    def test_two_projects_and_an_export_are_read_apart(self) -> None:
+        first, second = "a/migrations/1.sql", "b/migrations/1.sql"
+        found = run_files({first: TABLE, second: TABLE + LOCK, "schema.sql": TABLE})
+        self.assertEqual([f["file"] for f in found], [first, "schema.sql"])
+
+    def test_search_path_is_left_to_a_person(self) -> None:
+        sql = f"{TABLE}{LOCK}\nset search_path to internal;"
+        self.assertEqual(checks({"1.sql": sql}), ["not-read"])
+        self.assertEqual(checks({"1.sql": "set search_path = public;"}), [])
+
     def test_renamed_table_keeps_its_state(self) -> None:
         sql = TABLE + LOCK + "alter table notes rename to memos;"
         off = "alter table memos disable row level security;"
@@ -103,8 +113,16 @@ class QuickChecks(unittest.TestCase):
         )
 
     def test_api_key_in_browser_is_a_question(self) -> None:
-        code = "start(import.meta.env.VITE_OPENAI_API_KEY);"
-        self.assertEqual(checks({"a.ts": code}), ["api-key-in-browser"])
+        for code in (
+            "start(import.meta.env.VITE_OPENAI_API_KEY);",
+            'start(process.env["NEXT_PUBLIC_MAP_API_KEY"]);',
+            "const { PUBLIC_MAP_API_KEY } = import.meta.env;",
+        ):
+            with self.subTest(code):
+                self.assertEqual(checks({"a.ts": code}), ["api-key-in-browser"])
+
+    def test_text_in_code_is_not_printed(self) -> None:
+        self.assertEqual(run_files({"a.ts": 'open("VITE_PASSWORD_MADE_UP");'}), [])
 
     def test_lockfile_covers_only_its_own_workspace(self) -> None:
         app = {"package.json": "{}", "yarn.lock": "", "web/package.json": "{}"}
