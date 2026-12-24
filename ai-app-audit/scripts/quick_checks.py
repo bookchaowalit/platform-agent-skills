@@ -46,7 +46,7 @@ LOCKFILES = {
 PUBLIC_NAME = r"(?:NEXT_PUBLIC|NUXT_PUBLIC|EXPO_PUBLIC|REACT_APP|VITE|PUBLIC)_\w+"
 # Read as env.NAME, env["NAME"], or { NAME } from env. Other text could be a value: leave it alone.
 IN_CODE = re.compile(
-    rf"(?:(?<![\"'`\w])(?:\w+\.)*env\s*(?:\?\.|\.|\[\s*[\"'])|[{{,]\s*)(?P<name>{PUBLIC_NAME})(?=\W)"
+    rf"(?:\benv\s*(?:\?\.|\.|\[\s*[\"'])|[{{,]\s*)(?P<name>{PUBLIC_NAME})(?=\W)"
 )
 # In an env file only the name before "=" is read, so a value can never be printed.
 IN_ENV = re.compile(
@@ -178,16 +178,15 @@ def read_tables(root: Path, sql: list[Path]) -> dict[str, Table]:
             place = (path.relative_to(root).as_posix(), line_of(text, offset))
             name = full_name(step["table"])
             if kind == "create":
-                table = tables.setdefault(name, Table(place))
-                if not table.created:
-                    table.created, table.place = True, place
+                # What was said about the table before this line had no effect on it.
+                if name not in tables or not tables[name].created:
+                    tables[name] = Table(place, created=True)
             elif kind == "drop":
                 tables.pop(name, None)
             elif kind == "rename":
-                schema = name.split(".", 1)[0]
-                tables[f"{schema}.{plain(step['new'])}"] = tables.pop(
-                    name, Table(place)
-                )
+                if name in tables:
+                    schema = name.split(".", 1)[0]
+                    tables[f"{schema}.{plain(step['new'])}"] = tables.pop(name)
             elif kind == "policy":
                 apply_policy(tables.setdefault(name, Table(place)), step, place)
             else:

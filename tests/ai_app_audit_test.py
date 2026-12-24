@@ -80,6 +80,11 @@ class QuickChecks(unittest.TestCase):
         off = "alter table memos disable row level security;"
         self.assertEqual(checks({"1.sql": sql}), [])
         self.assertEqual(checks({"1.sql": sql, "2.sql": off}), OPEN)
+        again = "alter table if exists notes rename to memos;"
+        self.assertEqual(checks({"1.sql": TABLE + again + again}), OPEN)
+
+    def test_lock_before_the_table_exists_does_not_count(self) -> None:
+        self.assertEqual(checks({"1.sql": LOCK + TABLE}), OPEN)
 
     def test_table_in_another_schema_is_named_with_it(self) -> None:
         found = run_files({"1.sql": "create table api.orders (id int);"})
@@ -125,14 +130,13 @@ class QuickChecks(unittest.TestCase):
             "start(import.meta.env.VITE_OPENAI_API_KEY);",
             'start(process.env["NEXT_PUBLIC_MAP_API_KEY"]);',
             "const { PUBLIC_MAP_API_KEY } = import.meta.env;",
+            '<Map :access="env.VITE_MAP_API_KEY" />',
         ):
             with self.subTest(code):
                 self.assertEqual(checks({"a.ts": code}), ["api-key-in-browser"])
 
     def test_text_in_code_is_not_printed(self) -> None:
-        for text in ("VITE_PASSWORD_MADE_UP", "env.VITE_PASSWORD_MADE_UP"):
-            with self.subTest(text):
-                self.assertEqual(run_files({"a.ts": f'open("{text}");'}), [])
+        self.assertEqual(run_files({"a.ts": 'open("VITE_PASSWORD_MADE_UP");'}), [])
 
     def test_lockfile_covers_only_its_own_workspace(self) -> None:
         app = {"package.json": "{}", "yarn.lock": "", "web/package.json": "{}"}
