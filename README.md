@@ -46,12 +46,14 @@ instructions have one source of truth and are not duplicated.
 - client-discovery-and-proposals — qualified scope, proposal, pricing, and delivery handoff
 - content-distribution — evidence-backed content planning and measurement
 - data-engineering — governed lake-first data products, contracts, quality, lineage, and replay
+- finance-and-legal — quotes, contract intake, invoices, payment reconciliation, compliance deadlines, and renewal or close, with the owner approving anything sent or paid
 - flow-video — walkthrough videos per role and use case (role tours with a role × page map, captioned use-case recordings, read-only by default, gallery)
 - game-engineering — game engineer and game developer: engine choice, frame/memory budgets, asset and build pipelines, ports, gameplay slices, and playtests
 - govern-ai-skills — skill gap audit, lifecycle, routing, metadata, and context governance
 - graphic-design — design principles, art style vocabulary, and critique checklist for graphics and campaigns
 - lead-research-and-crm — lead qualification, outreach, and CRM hygiene
 - main-only-development — keep the Solo Empire root repository on main and safely integrate extra refs
+- operations-platform — safe production changes with rollback, incident response, restore drills, runbooks, and service reviews
 - plain-writing — Thai and English documents that read as written by a person and are ready to send: rules, document shapes, a checker for AI tells, missing sections and placeholders, and a DOCX/PDF exporter that lays each document type out and checks it first
 - product-owner — backlog ordering rule, refinement to the Definition of Ready, iteration goals, and accept/reject decisions with evidence
 - product-management — PRD, roadmap, KPI and instrumentation plan, launch/GTM plan, experiment log, outcome reviews, screen inventory, and user flows

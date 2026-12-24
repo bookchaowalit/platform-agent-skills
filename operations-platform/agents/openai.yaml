@@ -1,0 +1,4 @@
+interface:
+  display_name: "Operations and Platform"
+  short_description: "Safe changes, incidents, restore drills, service reviews"
+  default_prompt: "Use $operations-platform to plan and verify a live change, handle an incident, or test a restore, with evidence and a way back."
