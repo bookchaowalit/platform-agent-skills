@@ -37,7 +37,8 @@ LOCAL_SHARE_SECONDS = 3.0
 MIN_SECONDS = 0.5
 # An ssh alias only: a value starting with "-" would be read by ssh as an option.
 HOST = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,62}")
-BEARER = re.compile(r"Bearer [\x21-\x7e]{1,4096}")
+# RFC 6750 b64token: a comma or a quote would let one value read as two header parts.
+BEARER = re.compile(r"Bearer (?=.{1,4096}\Z)[A-Za-z0-9._~+/-]+=*")
 
 
 def infisical_project() -> str | None:
