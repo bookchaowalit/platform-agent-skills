@@ -102,6 +102,14 @@ class QuickChecks(unittest.TestCase):
         policy = "create policy p on notes as restrictive using (true);"
         self.assertEqual(checks({"1.sql": TABLE + LOCK + policy}), [])
 
+    def test_table_made_by_the_host_is_followed(self) -> None:
+        policy = "create policy p on storage.objects for select using (true);"
+        self.assertEqual(checks({"1.sql": policy}), ["open-policy"])
+        off = "alter table storage.objects disable row level security;"
+        self.assertEqual(checks({"1.sql": off}), OPEN)
+        later = "create policy p on notes using (id = 1);" + TABLE
+        self.assertEqual(checks({"1.sql": later}), OPEN)
+
     def test_env_value_is_never_printed(self) -> None:
         marker = "VITE_PRIVATE_KEY_MADE_UP"
         lines = ["=".join([n, marker]) for n in ("OTHER", "VITE_SERVICE_ROLE_NOTE")]
@@ -122,7 +130,9 @@ class QuickChecks(unittest.TestCase):
                 self.assertEqual(checks({"a.ts": code}), ["api-key-in-browser"])
 
     def test_text_in_code_is_not_printed(self) -> None:
-        self.assertEqual(run_files({"a.ts": 'open("VITE_PASSWORD_MADE_UP");'}), [])
+        for text in ("VITE_PASSWORD_MADE_UP", "env.VITE_PASSWORD_MADE_UP"):
+            with self.subTest(text):
+                self.assertEqual(run_files({"a.ts": f'open("{text}");'}), [])
 
     def test_lockfile_covers_only_its_own_workspace(self) -> None:
         app = {"package.json": "{}", "yarn.lock": "", "web/package.json": "{}"}

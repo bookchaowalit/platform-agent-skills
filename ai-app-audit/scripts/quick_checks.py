@@ -3,7 +3,8 @@
 
 It covers faults that secret and package scanners do not report: tables without row level security,
 policies open to everyone, keys named so that the build puts them in the browser, env files in the
-source, and a missing lockfile. It never runs the app and never prints a value, only names and places.
+source, and a missing lockfile. It never runs the app. It prints names and places, not values; keep the
+output as private as the source all the same, since odd text can look like a name.
 
 A clean result is not proof of safety: rules set in a dashboard, and SQL inside functions, DO blocks or
 strings, are not seen. A workspace lockfile is taken to cover every package under it.
@@ -45,7 +46,7 @@ LOCKFILES = {
 PUBLIC_NAME = r"(?:NEXT_PUBLIC|NUXT_PUBLIC|EXPO_PUBLIC|REACT_APP|VITE|PUBLIC)_\w+"
 # Read as env.NAME, env["NAME"], or { NAME } from env. Other text could be a value: leave it alone.
 IN_CODE = re.compile(
-    rf"(?:\benv\s*(?:\?\.|\.|\[\s*[\"'])|[{{,]\s*)(?P<name>{PUBLIC_NAME})(?=\W)"
+    rf"(?:(?<![\"'`\w])(?:\w+\.)*env\s*(?:\?\.|\.|\[\s*[\"'])|[{{,]\s*)(?P<name>{PUBLIC_NAME})(?=\W)"
 )
 # In an env file only the name before "=" is read, so a value can never be printed.
 IN_ENV = re.compile(
@@ -126,7 +127,8 @@ def blank(match: re.Match[str]) -> str:
 @dataclass
 class Table:
     place: Place
-    locked: bool = False
+    created: bool = False  # False: made by the host, or outside this group of files
+    locked: bool | None = None  # None: the files do not say
     # Policy name -> where it was last changed, and which of its two rules are "true".
     policies: dict[str, tuple[Place, set[str]]] = field(default_factory=dict)
 
@@ -176,18 +178,20 @@ def read_tables(root: Path, sql: list[Path]) -> dict[str, Table]:
             place = (path.relative_to(root).as_posix(), line_of(text, offset))
             name = full_name(step["table"])
             if kind == "create":
-                tables.setdefault(name, Table(place))
-            elif name not in tables:
-                continue
+                table = tables.setdefault(name, Table(place))
+                if not table.created:
+                    table.created, table.place = True, place
             elif kind == "drop":
-                del tables[name]
+                tables.pop(name, None)
             elif kind == "rename":
                 schema = name.split(".", 1)[0]
-                tables[f"{schema}.{plain(step['new'])}"] = tables.pop(name)
+                tables[f"{schema}.{plain(step['new'])}"] = tables.pop(
+                    name, Table(place)
+                )
             elif kind == "policy":
-                apply_policy(tables[name], step, place)
+                apply_policy(tables.setdefault(name, Table(place)), step, place)
             else:
-                tables[name].locked = kind == "enable"
+                tables.setdefault(name, Table(place)).locked = kind == "enable"
     return tables
 
 
@@ -202,7 +206,7 @@ def check_sql(root: Path, paths: list[Path]) -> list[Finding]:
                 findings.append(finding("not-read", place, detail))
     groups = [read_tables(root, sql) for sql in sql_groups(root, paths)]
     for name, table in [item for tables in groups for item in tables.items()]:
-        if not table.locked:
+        if table.locked is False or (table.created and not table.locked):
             detail = f"table {name}: row level security is not on in the SQL files"
             if not name.startswith("public."):
                 detail += "; confirm whether the API exposes this schema"

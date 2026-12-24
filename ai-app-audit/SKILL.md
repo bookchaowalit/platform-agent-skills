@@ -25,12 +25,16 @@ faults that are common in AI-built apps, and the client report.
    ```bash
    python3 ai-app-audit/scripts/quick_checks.py <app-folder>
    gitleaks dir --redact --ignore-gitleaks-allow <app-folder>
-   trivy fs --scanners vuln,misconfig <app-folder>
+   trivy fs --scanners vuln <app-folder>
    ```
 
-   Each result is a place to look, not yet a finding. `no-row-level-security` is a fault when the browser
-   reaches the database directly (Supabase and similar). When only the app's own server connects, check
-   instead that every query is limited to the signed-in customer.
+   Trivy's `misconfig` scan is left out because it can fetch modules from addresses the app names.
+
+   Each result is a place to look, not yet a finding. `no-row-level-security` is a fault whenever the
+   database can be reached from outside the server, even if the app's own pages never do it: on Supabase the
+   Data API is one such way, so ask for proof that it is off or that its roles have no rights on the table.
+   Where nothing but the server can connect, check instead that every query is limited to the signed-in
+   customer.
 
    Read any `.gitleaks.toml`, `.gitleaksignore` or `.trivyignore` in the folder first: they can hide
    findings. To look at the history, make your own clone from the hosting address and run
