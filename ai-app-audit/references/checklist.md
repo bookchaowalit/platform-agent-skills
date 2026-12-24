@@ -8,7 +8,9 @@ Answer each line with **ok**, **finding**, **not applicable** or **not checked**
   be rotated, not only removed.
 - No server secret reaches the browser. Names that start with `NEXT_PUBLIC_`, `VITE_`, `EXPO_PUBLIC_` or
   `REACT_APP_` are built into the page. A Supabase service role key skips every row rule.
-- AI, e-mail, map and payment keys are called from the server, with a spending limit at the provider.
+- Secret keys for AI, e-mail and payments stay on the server, with a spending limit at the provider. A key
+  made to be public (a Stripe publishable key, a browser map key) may be in the page, limited to the app's
+  own address where the provider allows it.
 
 ## 2. Sign-in and access rules
 
@@ -16,7 +18,8 @@ Answer each line with **ok**, **finding**, **not applicable** or **not checked**
 - The user or customer id comes from the session, never from the address, form or request body.
 - Admin rights are stored where the user cannot edit them.
 - Supabase: row level security is on for every table in an exposed schema, and each policy compares the row
-  with the caller. `using (true)` opens the rows to every role the policy names.
+  with the caller. A normal (permissive) policy with `using (true)` opens the rows to every role it
+  names.
 - Supabase: storage buckets, views and `security definer` functions were read too. They can go around the
   table rules.
 - Another customer's record is refused. Try it only on an approved test copy with two made-up accounts.

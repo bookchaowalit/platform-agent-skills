@@ -23,9 +23,18 @@ faults that are common in AI-built apps, and the client report.
 
    ```bash
    python3 ai-app-audit/scripts/quick_checks.py <app-folder>
-   gitleaks git --redact <app-folder>
+   gitleaks dir --redact <app-folder>
    trivy fs --scanners vuln,misconfig <app-folder>
    ```
+
+   Each result is a place to look, not yet a finding. `no-row-level-security` is a fault when the browser
+   reaches the database directly (Supabase and similar). When only the app's own server connects, check
+   instead that every query is limited to the signed-in customer.
+
+   Read any `.gitleaks.toml`, `.gitleaksignore` or `.trivyignore` in the folder first: they can hide
+   findings. To look at the history, make your own clone from the hosting address and run
+   `gitleaks git --redact --log-opts=<commit> <own-clone>`. Never run a Git command inside a folder that
+   arrived with its own `.git`: the settings in it can start programs on your machine.
 
    Do not install or run the app's own packages for this step. A tool that is missing or fails goes into
    the report under "not checked".

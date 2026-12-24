@@ -13,7 +13,9 @@ from pathlib import Path
 SKILL = Path(__file__).resolve().parents[1] / "ai-app-audit"
 SCRIPT = SKILL / "scripts" / "quick_checks.py"
 EXAMPLE = SKILL / "example" / "app"
+TABLE = "create table notes (id int);"
 LOCK = "alter table notes enable row level security;"
+OPEN = ["no-row-level-security"]
 
 
 def run(folder: Path) -> list[dict[str, object]]:
@@ -35,55 +37,83 @@ def run_files(contents: dict[str, str]) -> list[dict[str, object]]:
         return run(Path(tmp))
 
 
+def checks(contents: dict[str, str]) -> list[object]:
+    return [f["check"] for f in run_files(contents)]
+
+
 class QuickChecks(unittest.TestCase):
     def test_worked_example_reports_the_planted_faults(self) -> None:
         expected = json.loads((SKILL / "example" / "expected.json").read_text("utf-8"))
         self.assertEqual(run(EXAMPLE), expected)
 
-    def test_fault_that_needs_a_person_is_not_claimed(self) -> None:
-        self.assertTrue((EXAMPLE / "src" / "orders.js").is_file())
-        self.assertNotIn("src/orders.js", {f["file"] for f in run(EXAMPLE)})
-
     def test_later_migration_decides(self) -> None:
-        first = f"create table notes (id int);\n{LOCK}"
         off = 'ALTER TABLE ONLY "public"."notes" DISABLE ROW LEVEL SECURITY;'
-        self.assertEqual(run_files({"1.sql": first}), [])
-        found = run_files({"1.sql": first, "2.sql": off})
-        self.assertEqual([f["check"] for f in found], ["no-row-level-security"])
-        dropped = "create table notes (id int); drop table notes;"
-        self.assertEqual(run_files({"1.sql": dropped}), [])
+        self.assertEqual(checks({"1.sql": TABLE + LOCK}), [])
+        self.assertEqual(checks({"1.sql": TABLE + LOCK, "2.sql": off}), OPEN)
+        self.assertEqual(checks({"1.sql": TABLE + "drop table notes;"}), [])
 
     def test_commented_out_lock_does_not_count(self) -> None:
-        sql = f"/* first\nline */\ncreate table notes (id int);\n-- {LOCK}"
+        sql = f"/* first\nline */\n{TABLE}\n-- {LOCK}"
         found = run_files({"1.sql": sql})
-        self.assertEqual(
-            [(f["check"], f["line"]) for f in found], [("no-row-level-security", 3)]
-        )
+        self.assertEqual([(f["check"], f["line"]) for f in found], [(OPEN[0], 3)])
 
-    def test_other_schema_is_left_alone(self) -> None:
-        self.assertEqual(
-            run_files({"1.sql": "create table private.notes (id int);"}), []
-        )
+    def test_text_in_a_string_is_not_a_statement(self) -> None:
+        sql = f"{TABLE} comment on table notes is '{LOCK}';"
+        self.assertEqual(checks({"1.sql": sql}), OPEN)
+
+    def test_test_data_does_not_hide_a_migration(self) -> None:
+        app = {"db/migrations/1.sql": TABLE, "test/9.sql": LOCK}
+        self.assertEqual(checks(app), OPEN)
+
+    def test_renamed_table_keeps_its_state(self) -> None:
+        sql = TABLE + LOCK + "alter table notes rename to memos;"
+        off = "alter table memos disable row level security;"
+        self.assertEqual(checks({"1.sql": sql}), [])
+        self.assertEqual(checks({"1.sql": sql, "2.sql": off}), OPEN)
+
+    def test_table_in_another_schema_is_named_with_it(self) -> None:
+        found = run_files({"1.sql": "create table api.orders (id int);"})
+        self.assertEqual([f["check"] for f in found], OPEN)
+        self.assertIn("table api.orders", str(found[0]["detail"]))
+
+    def test_last_change_to_a_policy_decides(self) -> None:
+        own = TABLE + LOCK + "create policy p on notes using (id = 1);"
+        wide = own.replace("id = 1", "true")
+        widen = "alter policy p on notes using (true);"
+        narrow = "alter policy p on notes using (id = 1);"
+        drop = "drop policy if exists p on notes;"
+        self.assertEqual(checks({"1.sql": own}), [])
+        self.assertEqual(checks({"1.sql": wide}), ["open-policy"])
+        self.assertEqual(checks({"1.sql": own, "2.sql": widen}), ["open-policy"])
+        self.assertEqual(checks({"1.sql": wide, "2.sql": narrow}), [])
+        self.assertEqual(checks({"1.sql": wide, "2.sql": drop}), [])
+
+    def test_restrictive_policy_does_not_open_rows(self) -> None:
+        policy = "create policy p on notes as restrictive using (true);"
+        self.assertEqual(checks({"1.sql": TABLE + LOCK + policy}), [])
 
     def test_env_value_is_never_printed(self) -> None:
-        marker = "not-a-real-value"
-        line = "=".join(["VITE_SERVICE_ROLE_NOTE", marker])
-        found = run_files({".env": line, ".env.example": line})
+        marker = "VITE_PRIVATE_KEY_MADE_UP"
+        lines = ["=".join([n, marker]) for n in ("OTHER", "VITE_SERVICE_ROLE_NOTE")]
+        found = run_files({".env": "\n".join(lines)})
         self.assertNotIn(marker, json.dumps(found))
         self.assertEqual(
-            [(f["check"], f["file"]) for f in found],
-            [
-                ("env-file-in-source", ".env"),
-                ("secret-in-browser", ".env"),
-                ("secret-in-browser", ".env.example"),
-            ],
+            [(f["check"], f["line"]) for f in found],
+            [("env-file-in-source", 1), ("secret-in-browser", 2)],
         )
 
-    def test_lockfile_at_the_top_covers_a_workspace(self) -> None:
-        workspace = {"package.json": "{}", "yarn.lock": "", "web/package.json": "{}"}
-        self.assertEqual(run_files(workspace), [])
-        found = run_files({"package.json": "{}"})
-        self.assertEqual([f["check"] for f in found], ["no-lockfile"])
+    def test_api_key_in_browser_is_a_question(self) -> None:
+        code = "start(import.meta.env.VITE_OPENAI_API_KEY);"
+        self.assertEqual(checks({"a.ts": code}), ["api-key-in-browser"])
+
+    def test_lockfile_covers_only_its_own_workspace(self) -> None:
+        app = {"package.json": "{}", "yarn.lock": "", "web/package.json": "{}"}
+        self.assertEqual([f["file"] for f in run_files(app)], ["web/package.json"])
+        app["package.json"] = '{"workspaces": ["web"]}'
+        self.assertEqual(run_files(app), [])
+
+    def test_large_file_is_named_as_not_read(self) -> None:
+        self.assertEqual(checks({"dump.sql": " " * 2_000_001}), ["not-read"])
 
     def test_missing_folder_is_an_error(self) -> None:
         done = subprocess.run(

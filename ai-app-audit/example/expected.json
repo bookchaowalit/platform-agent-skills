@@ -9,18 +9,18 @@
     "check": "secret-in-browser",
     "file": "src/client.js",
     "line": 3,
-    "detail": "VITE_SUPABASE_SERVICE_ROLE_KEY is built into the page anyone can open"
+    "detail": "VITE_SUPABASE_SERVICE_ROLE_KEY: this name puts its value in the page anyone can open"
   },
   {
     "check": "no-row-level-security",
     "file": "supabase/migrations/001_start.sql",
     "line": 9,
-    "detail": "table orders: row level security is not on in the SQL files"
+    "detail": "table public.orders: row level security is not on in the SQL files"
   },
   {
     "check": "open-policy",
     "file": "supabase/migrations/001_start.sql",
     "line": 17,
-    "detail": "policy lets every caller it names through; confirm this is meant"
+    "detail": "table public.notes: a policy rule is always true; confirm this is meant"
   }
 ]
