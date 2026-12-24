@@ -40,8 +40,9 @@ onboarding message goes out.
 3. **Cut the path.** List the fewest steps to it, each with a time, what the
    customer sees when it worked, and what to do when it did not. Move
    everything else to "later".
-4. **Prepare.** Check that each step works on the live product with a test
-   account, access is granted by the right person, and help, data export and
+4. **Prepare.** Check that each step works with a test account, on staging
+   when a step saves data, sends a message or charges; on production look only,
+   unless the owner allows that exact write. Check that access is granted by the right person, and help, data export and
    cancellation are explained. With no access to the product, mark every step
    not tried and screen names `[ต้องยืนยัน]`; do not send the guide yet.
 5. **Follow through.** Plan the check-ins (the start day, then 7 and 30 days after it,

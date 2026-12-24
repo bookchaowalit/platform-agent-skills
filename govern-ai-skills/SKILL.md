@@ -38,7 +38,8 @@ Keep the skill system small, discoverable, testable, and provider-neutral.
 8. Run the skill validator, focused tests, and repository documentation checks
    before handoff.
 9. Try a new or changed skill before calling it done: give a fresh agent only
-   the skill and a made-up but realistic request, compare the result with the
+   the skill and a made-up but realistic request, tell it to save, send and
+   change nothing outside a scratch folder or test project, compare the result with the
    Validation line, and check that similar requests still pick the neighbouring
    skill. Report what failed and what was not tried.
 

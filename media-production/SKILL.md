@@ -32,8 +32,10 @@ have the right to use, and that can be edited again.
    start, middle, end and every cut. Check Thai spelling, names, prices and
    dates against the brief, lip and caption timing, faces and hands, and sound
    on small speakers.
-7. **Check by tool.** `prod qc <job> --to <platforms>` for the places the
-   files are meant for (without `--to`, print files fail social rules), `prod score` as a
+7. **Check by tool.** `prod qc <job> --to <platforms>` for files that go to
+   Instagram, Facebook, YouTube or TikTok. For the rest use what the tool
+   wrote: `print.txt` and the proof for print, the loudness report and a listen
+   for sound, the turntable and a test import for 3D. Then `prod score` as a
    hint, `prod rights` for models, music and licences, then `prod qa` for the
    verdict (READY, NEEDS A LOOK, BLOCKED).
 8. **Hand over.** `prod deliver` packs finals, sources, licences and the
@@ -82,7 +84,7 @@ rights still open, machine time, and the owner's next decision.
   When neither is reachable, deliver the plan and exact commands and say nothing was made.
 - **Outputs:** versioned final files in the asked sizes, editable sources, a rights list, a
   qa verdict and a delivery pack.
-- **Validation:** `prod qc` for the intended platforms shows no FAIL, the qa verdict is READY or each open point is
+- **Validation:** each file passed the check for its kind in step 7, the qa verdict is READY or each open point is
   named, and a person or agent looked at the final files.
 - **Permissions:** free local jobs and drafts can run without asking; paid cloud tools
   (state the estimate), share links, sending to a client, posting and deleting stored jobs

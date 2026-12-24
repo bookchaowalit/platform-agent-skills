@@ -44,6 +44,8 @@ CONTRACT_FIELDS = (
     "Permissions",
     "Examples",
 )
+# "[What the skill needs]" but neither a Markdown link nor a short tag such as [P0].
+PLACEHOLDER_PATTERN = re.compile(r"\[[A-Z][^\]]{8,}\](?!\()")
 MIN_WORKFLOW_STEPS = 3
 MIN_EXAMPLES = 2
 TEMPLATE_SKILL = "skill-template"  # the only package that may hold placeholders
@@ -147,8 +149,23 @@ def _parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
 
 
 def _without_code_blocks(body: str) -> str:
-    """The body without fenced code, so a sample inside a fence never counts as content."""
-    return re.sub(r"^(```|~~~).*?^\1[^\n]*$", "", body, flags=re.MULTILINE | re.DOTALL)
+    """The body without fenced code, so a sample inside a fence never counts as content.
+
+    Indented fences count, and an unclosed one runs to the end, as Markdown renders it."""
+    kept: list[str] = []
+    fence = ""
+    for line in body.splitlines():
+        text = line.strip()
+        if fence:
+            if text.startswith(fence) and not text.strip(fence[0]):
+                fence = ""
+            continue
+        opening = re.match(r"`{3,}|~{3,}", text)
+        if opening:
+            fence = opening.group(0)
+        else:
+            kept.append(line)
+    return "\n".join(kept)
 
 
 def validate_contract(name: str, description: str, body: str) -> list[str]:
@@ -171,14 +188,14 @@ def validate_contract(name: str, description: str, body: str) -> list[str]:
     items = {
         match.group(1): " ".join(match.group(2).split())
         for match in re.finditer(
-            r"^- \*\*(\w+):\*\*(.*?)(?=^- |\Z)", section, re.MULTILINE | re.DOTALL
+            r"^- \*\*(\w+):\*\*(.*(?:\n[ \t]+\S.*)*)", section, re.MULTILINE
         )
     }
     for field in CONTRACT_FIELDS:
         value = items.get(field, "")
         if len(value) < 20:
             errors.append(f"{label}: contract is missing or too short for {field}")
-        elif name != TEMPLATE_SKILL and re.match(r"[“\"]?\[", value):
+        elif name != TEMPLATE_SKILL and PLACEHOLDER_PATTERN.search(value):
             errors.append(f"{label}: contract still holds a placeholder for {field}")
     examples = re.findall(r"“[^”]+”", items.get("Examples", ""))
     if len(examples) < MIN_EXAMPLES:
@@ -239,9 +256,9 @@ def validate_skill_package(skill_dir: Path) -> tuple[dict[str, Any], list[str]]:
         )
     elif "TODO" in description:
         errors.append(f"{skill_dir.name}/SKILL.md: description still contains TODO")
-    if body and not re.search(r"^#\s+\S", body, re.MULTILINE):
+    if frontmatter and not re.search(r"^#\s+\S", body, re.MULTILINE):
         errors.append(f"{skill_dir.name}/SKILL.md: missing H1 heading")
-    if body:
+    if frontmatter:
         errors.extend(
             validate_contract(
                 skill_dir.name,

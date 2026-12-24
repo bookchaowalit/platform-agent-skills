@@ -87,7 +87,7 @@ actions that are live in the environment you point at.
   gallery page.
 - **Validation:** every storyboard frame was opened, no frame shows an error or private
   data, and the run exited 0.
-- **Permissions:** read-only by default; writes only on local or staging, and sending a
-  video outside needs the owner's yes.
+- **Permissions:** read-only by default; writes on local or staging, on production only with the
+  owner's written yes for that exact flow; sending a video outside needs the owner's yes.
 - **Examples:** “อัดวิดีโอสอนใช้งานหน้าออกบิลให้พนักงานใหม่” · “Show what each role can
   see in this app.”

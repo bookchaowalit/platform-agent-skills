@@ -81,7 +81,7 @@ client or owner must make.
 - **Outputs:** a baseline, a diagnosis with evidence for and against, a fix list of at most
   five items, and a report ready for the client.
 - **Validation:** each figure names its source, dates and filter, compared periods have
-  equal length and weekdays, percentages recompute, and estimates are labelled.
+  equal length and weekdays or are stated as averages per day, percentages recompute, and estimates are labelled.
 - **Permissions:** reading and drafting are free; every edit to a site or CMS, paid data
   credits beyond the plan, new accounts and any reply or report to the client need the
   yes of the owner (the person running Solo Empire), and edits also need the client's yes.

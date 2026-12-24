@@ -58,7 +58,8 @@ visible, and close it with evidence.
 
 For client work, run the steps above through these stages (ENG-01 to ENG-06 in
 the knowledge store, `roles/engagement-delivery/PROCESS-REGISTER.md`). A stage
-starts only when the one before it has its record.
+starts only when the one before it has its record; skip change control when
+nothing changed.
 
 | Stage | Record in `templates/roles/engagement-delivery/` | Move on when |
 |---|---|---|
@@ -67,7 +68,7 @@ starts only when the one before it has its record.
 | Deliver and review | `delivery-status-review.md` | The milestone's evidence is attached, not described |
 | Control change | `delivery-change-record.md` | The client approved the effect on scope, date and price |
 | Check readiness | `readiness-review.md`, and `web-delivery-checklist.md` for sites | No open blocker, or the client accepted it in writing |
-| Hand over | `final-handoff.md` | Acceptance is signed, access and files are transferred, and support terms are known |
+| Hand over | `final-handoff.md` | Acceptance is signed (or in force under a cited clause), access and files are transferred, and support terms are known |
 
 - Work must not start on an unsigned scope or on a change nobody approved. If
   it already has: stop it, keep the work aside, log the hours as our cost,
@@ -78,7 +79,7 @@ starts only when the one before it has its record.
 - Late client input (files, access, answers) goes in the delay and dependency
   log with dates, the same as a vendor's delay.
 - An invoice follows the payment clause of the contract. When the clause says
-  acceptance, no signed acceptance means no invoice.
+  acceptance, no acceptance on record means no invoice.
 - After handoff, new problems go to `customer-onboarding-and-support`, and the
   invoice for the accepted milestone goes to `finance-and-legal`.
 

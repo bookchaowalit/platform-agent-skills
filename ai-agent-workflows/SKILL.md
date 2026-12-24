@@ -72,7 +72,7 @@ Report the files changed, workflow contract, approval points, tests run, known f
   set; no new integration unless a gap is shown.
 - **Outputs:** a workflow contract (steps, inputs, outputs, owner, stop condition),
   approval points, evaluation cases and known failure modes.
-- **Validation:** the eight failure cases in step 8 were run or are named as not run,
+- **Validation:** the seven cases in step 8 were run or are named as not run,
   and a retry does not repeat a write.
 - **Permissions:** design and read-only tests are free; sending, publishing, production
   changes, spending and deletion need the owner's yes.

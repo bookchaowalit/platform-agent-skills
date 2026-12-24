@@ -11,11 +11,13 @@ How to fill Status:
   record.
 - `fail`: a known defect or a missing part. `not checked`: nothing known to be
   wrong, but some of the evidence is missing. When both apply, write `fail`.
-- G-02 passes when the sheet is complete and the owner approved the price.
+- G-02 passes when the sheet is complete, every plan has a margin above zero at
+  its limit, and the owner approved the price.
 
 Verdict:
 
-- `NOT READY`: any hard gate is not `pass`.
+- `NOT READY`: any hard gate is not `pass`, G-02 is `fail` on margin, or G-09
+  is `fail` because a secret is exposed (rotate it first).
 - `READY WITH LIMITS`: every hard gate passes and another gate does not. Name
   each one, the limit that keeps it safe (a customer cap, a feature kept off)
   and the date it will be closed.
@@ -44,7 +46,7 @@ Verdict:
 ```text
 net price        = price - payment fee - tax included in the price
 margin per plan  = net price - variable cost at the plan's limit
-break-even       = fixed monthly cost / margin per plan   (round up)
+break-even       = fixed monthly cost / margin per plan   (round up; none when margin <= 0)
 ```
 
 Tax included in a price is `price × rate / (100 + rate)`, so 7% VAT in 100 is

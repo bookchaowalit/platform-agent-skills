@@ -160,6 +160,43 @@ class SkillContractTest(unittest.TestCase):
             any("missing '## Skill contract'" in e for e in self.check(fenced))
         )
 
+    def test_indented_and_unclosed_fences_do_not_count(self):
+        for fence in ("  ```md\n", "~~~\n", "````md\n```\n"):
+            with self.subTest(fence=fence):
+                body = GOOD_BODY.replace("## Skill contract", fence + "## Skill contract")
+                self.assertTrue(
+                    any("missing '## Skill contract'" in e for e in self.check(body))
+                )
+
+    def test_text_after_a_closed_fence_still_counts(self):
+        body = GOOD_BODY.replace("## Skill contract", "```\nx\n```\n\n## Skill contract")
+        self.assertEqual(self.check(body), [])
+
+    def test_an_empty_field_does_not_borrow_the_next_paragraph(self):
+        body = GOOD_BODY.replace(
+            "**Permissions:** drafts are free; sending needs a yes.",
+            "**Permissions:**\n\nA long paragraph that belongs to nothing at all.\n",
+        )
+        self.assertTrue(any("Permissions" in e for e in self.check(body)))
+
+    def test_a_link_is_not_a_placeholder_and_a_late_placeholder_is(self):
+        old = "the request and the file it is about."
+        link = GOOD_BODY.replace(old, "[The request form](form.md) and its file.")
+        self.assertEqual(self.check(link), [])
+        late = GOOD_BODY.replace(old, "the request and [What the skill needs to start]")
+        self.assertTrue(any("placeholder" in e for e in self.check(late)))
+
+    def test_a_package_with_an_empty_body_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            skill = Path(directory) / "empty-skill"
+            skill.mkdir()
+            (skill / "SKILL.md").write_text(
+                f"---\nname: empty-skill\ndescription: {GOOD_DESCRIPTION}\n---\n",
+                encoding="utf-8",
+            )
+            _summary, errors = validate_skill_package(skill)
+            self.assertTrue(any("Skill contract" in e for e in errors))
+
     def test_fields_after_the_section_do_not_count(self):
         body = GOOD_BODY.replace("- **Examples:**", "## Other\n\n- **Examples:**")
         self.assertTrue(any("Examples" in e for e in self.check(body)))
