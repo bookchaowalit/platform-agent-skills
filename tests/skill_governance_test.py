@@ -153,9 +153,9 @@ class SkillContractTest(unittest.TestCase):
         self.assertTrue(any("workflow" in e for e in errors))
 
     def test_contract_inside_a_code_block_does_not_count(self):
-        fenced = GOOD_BODY.replace(
-            "## Skill contract", "```md\n## Skill contract"
-        ) + "```\n"
+        fenced = (
+            GOOD_BODY.replace("## Skill contract", "```md\n## Skill contract") + "```\n"
+        )
         self.assertTrue(
             any("missing '## Skill contract'" in e for e in self.check(fenced))
         )
@@ -163,13 +163,17 @@ class SkillContractTest(unittest.TestCase):
     def test_indented_and_unclosed_fences_do_not_count(self):
         for fence in ("  ```md\n", "~~~\n", "````md\n```\n"):
             with self.subTest(fence=fence):
-                body = GOOD_BODY.replace("## Skill contract", fence + "## Skill contract")
+                body = GOOD_BODY.replace(
+                    "## Skill contract", fence + "## Skill contract"
+                )
                 self.assertTrue(
                     any("missing '## Skill contract'" in e for e in self.check(body))
                 )
 
     def test_text_after_a_closed_fence_still_counts(self):
-        body = GOOD_BODY.replace("## Skill contract", "```\nx\n```\n\n## Skill contract")
+        body = GOOD_BODY.replace(
+            "## Skill contract", "```\nx\n```\n\n## Skill contract"
+        )
         self.assertEqual(self.check(body), [])
 
     def test_an_empty_field_does_not_borrow_the_next_paragraph(self):
