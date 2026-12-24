@@ -45,6 +45,7 @@ instructions have one source of truth and are not duplicated.
 - business-analysis — requirements, traceability, UAT, and benefits handoff
 - client-discovery-and-proposals — qualified scope, proposal, pricing, and delivery handoff
 - content-distribution — evidence-backed content planning and measurement
+- customer-onboarding-and-support — first useful result for new customers, support tickets with priority and due times, reply drafts, and repeat-problem reviews
 - data-engineering — governed lake-first data products, contracts, quality, lineage, and replay
 - finance-and-legal — quotes, contract intake, invoices, payment reconciliation, compliance deadlines, and renewal or close, with the owner approving anything sent or paid
 - flow-video — walkthrough videos per role and use case (role tours with a role × page map, captioned use-case recordings, read-only by default, gallery)
@@ -53,13 +54,16 @@ instructions have one source of truth and are not duplicated.
 - graphic-design — design principles, art style vocabulary, and critique checklist for graphics and campaigns
 - lead-research-and-crm — lead qualification, outreach, and CRM hygiene
 - main-only-development — keep the Solo Empire root repository on main and safely integrate extra refs
+- media-production — video, image, sound, print and 3D work on the prod system: tool or recipe choice, versions, quality and rights checks, and the delivery pack
 - operations-platform — safe production changes with rollback, incident response, restore drills, runbooks, and service reviews
 - plain-writing — Thai and English documents that read as written by a person and are ready to send: rules, document shapes, a checker for AI tells, missing sections and placeholders, and a DOCX/PDF exporter that lays each document type out and checks it first
 - product-owner — backlog ordering rule, refinement to the Definition of Ready, iteration goals, and accept/reject decisions with evidence
 - product-management — PRD, roadmap, KPI and instrumentation plan, launch/GTM plan, experiment log, outcome reviews, screen inventory, and user flows
 - project-management — project charter, baseline with tolerances, RAID, rated status reports, change control, phase gates, and closeout
 - qa-testing — test strategy, test cases, UAT scripts, quality evidence, and the full-page UI visual review gate (capture in Chromium/WebKit/Firefox and device emulation, audit, visual baseline diff, axe-core accessibility, mobile Core Web Vitals, sign-off, release hook)
+- saas-launch — turning an app into a subscription product: plans and unit cost, tenant and billing proof, launch gates, staged opening, and the verdict
 - security-and-privacy — data classification, trust boundaries, and security review
+- seo-client-service — search baselines, traffic-drop diagnosis, prioritised fixes, and monthly client reports
 - skill-template — blank repository contract for a new provider-neutral skill
 - solo-empire-operator — bounded routing for short and cross-cutting requests
 - solution-architecture — SA architecture, ADRs, NFRs, API/data TRD, and runbooks
@@ -68,6 +72,14 @@ instructions have one source of truth and are not duplicated.
 - unused-file-cleanup — read-only scan for unreferenced files, verification, and approved scoped removal
 - ux-review — phased UX audit and fix loop: product map, routes, authorization, persona flows, page-by-page and interaction-state review, copy, figures, scoring, live re-check
 - xr-engineering — VR/XR runtime choice (WebXR first), frame-time budgets, device matrix, interactions, locomotion and comfort, headset playtests
+
+## Skill contract
+
+Every `SKILL.md` says when to use it in its frontmatter description ("Use when ..."), has a
+numbered workflow, and ends with a `## Skill contract` section holding six lines: **Inputs**,
+**Tools** (and what to do when one is missing), **Outputs**, **Validation**, **Permissions**
+and **Examples** (at least two real requests). `scripts/skill_governance.py` fails a package
+that lacks any of them. Start from `skill-template`.
 
 ## Layout
 

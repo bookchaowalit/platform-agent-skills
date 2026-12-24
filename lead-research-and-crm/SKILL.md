@@ -29,3 +29,18 @@ Build a small, trustworthy pipeline whose next actions are clear and respectful.
 ## Metrics
 
 Track qualified-lead rate, reply rate, meeting rate, proposal rate, win rate, time to next action, source quality, and revenue by offer. Use the metrics to improve targeting and the offer, not to justify low-quality volume.
+
+## Skill contract
+
+- **Inputs:** offer, ideal customer profile, market, disqualifiers, permitted sources
+  and the current pipeline.
+- **Tools:** `templates/roles/lead-research-and-crm/` in the architecture documents, the
+  CRM, and public web search.
+- **Outputs:** deduplicated lead records with source and score, outreach drafts, and a
+  dated next action per lead.
+- **Validation:** every record has a source URL and date, scores show their reasons, and
+  no duplicate person or company remains.
+- **Permissions:** research and drafts are free; outreach and changes to an external CRM
+  need the owner's yes.
+- **Examples:** “หาคลินิกที่น่าจะต้องการระบบนัด 10 ราย พร้อมเหตุผล” · “Which leads went
+  stale this month, and what next?”

@@ -74,3 +74,16 @@ is `main`, the only remote branch is `origin/main`, `origin/HEAD` points to
 heads; if the remote is unavailable, report that check as unverified. Confirm
 that any extra worktrees or stashes were preserved unless their contents were
 explicitly handled.
+
+## Skill contract
+
+- **Inputs:** the root repository's status, branches, worktrees, stashes and the change
+  to integrate.
+- **Tools:** git, and the repository's own checks.
+- **Outputs:** the change on `main`, extra refs cleaned up, and a list of what was kept
+  and why.
+- **Validation:** the checks under Verify, run against the actual remote.
+- **Permissions:** branch protection and the owner's current merge rules win over this
+  skill; deleting unidentified work needs the owner's yes.
+- **Examples:** “รวม branch ที่ค้างอยู่กลับเข้า main ให้เรียบร้อย” · “Clean up the stale
+  worktrees without losing work.”

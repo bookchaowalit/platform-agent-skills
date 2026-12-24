@@ -86,3 +86,18 @@ Read ADR-0012 first. Start a new XR app from the starter, not from scratch.
   recorded with no tester stopping for discomfort.
 - Production URL opens the inline scene on desktop and enters VR in a
   headset; anything not run on a real headset is named as not verified.
+
+## Skill contract
+
+- **Inputs:** the experience in one sentence, session type, reference space, floor
+  headset and assets.
+- **Tools:** the starter repository, Vitest, Playwright with the emulated XR runtime, a
+  frame profiler and a real headset.
+- **Outputs:** a technical design, an interaction and comfort record, a deployed build
+  and measured budgets.
+- **Validation:** the lines under Done means; anything not run on a headset is named as
+  not verified.
+- **Permissions:** development is free; store accounts, fees, signing keys and sending
+  sensor data off the device need the owner's yes.
+- **Examples:** “ทำห้องโชว์สินค้า VR เปิดจากเว็บได้” · “The scene stutters on the
+  headset; find out why.”

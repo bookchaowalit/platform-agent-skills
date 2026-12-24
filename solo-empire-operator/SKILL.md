@@ -123,3 +123,16 @@ status, approval points, known failures or service limitations, and the next
 safe action. Do not log secrets or raw private payloads. Read
 `references/infra-command-catalog.md` for the command matrix and pipeline
 sequence.
+
+## Skill contract
+
+- **Inputs:** a short request; the target domain when the router cannot tell.
+- **Tools:** `task agent:*` in `platform-ops-cli`, the registry,
+  `references/infra-command-catalog.md`, and the matching child skill.
+- **Outputs:** the items listed under Safe completion.
+- **Validation:** the routed check ran and its output is shown; a skipped step is named
+  with the reason.
+- **Permissions:** inspection is free; scoped commits and documented non-production
+  deploys follow `AGENTS.md`, and the rest needs the owner's yes.
+- **Examples:** “ช่วยดูหน่อยว่าระบบทั้งหมดเป็นยังไงบ้าง” · “Make the infra better,
+  starting with the riskiest gap.”

@@ -1,0 +1,4 @@
+interface:
+  display_name: "SaaS Launch"
+  short_description: "Plans, tenant safety, billing proof, launch gates and verdict"
+  default_prompt: "Use $saas-launch to check whether this app is ready to sell as a subscription and list what is missing, with evidence."

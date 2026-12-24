@@ -47,3 +47,18 @@ architecture that delivery, operations, and the client can act on.
 
 Report diagrams and ADRs produced, NFR targets with their source, open
 architecture questions, risks (R-xx), and the verification run.
+
+## Skill contract
+
+- **Inputs:** requirements, the code as built, registry rows, load and recovery needs,
+  and hosting constraints.
+- **Tools:** `templates/development-cycle/` and the review record in the architecture
+  documents, mermaid, and `rg` on the code.
+- **Outputs:** context and container diagrams, ADRs, NFR targets, API and data design,
+  and a runbook.
+- **Validation:** every component in a diagram points to code or is labelled as
+  proposed, and unknown targets are listed as questions.
+- **Permissions:** documents are free; production changes, migrations, spending and
+  provider switches need the owner's yes.
+- **Examples:** “ออกแบบสถาปัตยกรรมระบบรับออเดอร์หลายสาขา” · “Record why we chose
+  Postgres over a queue here.”

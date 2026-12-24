@@ -157,3 +157,18 @@ review never replaces them.
 Return the goal tree with each subtask's status, the briefs that were sent,
 integrated evidence, verification commands and results, review rounds, open
 risks, and the single next safe action.
+
+## Skill contract
+
+- **Inputs:** the goal, acceptance criteria, files in scope, risk tier and the budget
+  for sub-agents.
+- **Tools:** the harness's sub-agent tool, the roles in `.github/agents/roles.yaml`, the
+  brief template and the tasks store.
+- **Outputs:** a goal tree, one brief per subtask, integrated changes and a review
+  record with SHAs.
+- **Validation:** the main agent re-ran the decisive check itself, and no blocking
+  finding is open.
+- **Permissions:** sub-agents never release, spend, send or spawn others; those stay
+  with the main agent and the owner.
+- **Examples:** “งานนี้แตะหลาย repo ช่วยแบ่งให้ agent ย่อยทำ” · “Split this refactor
+  into briefs and review the result.”

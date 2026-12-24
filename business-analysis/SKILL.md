@@ -89,3 +89,17 @@ Report the artifacts created, baseline/version, approvals, evidence links,
 open risks, unresolved assumptions, tests/UAT performed, known limitations,
 and the next safe action. Run `task roles:check` before
 declaring the role package structurally complete.
+
+## Skill contract
+
+- **Inputs:** the business problem, an accountable owner, permitted evidence, affected
+  users and the decision path.
+- **Tools:** `templates/roles/business-analyst/` in the architecture documents, the role
+  process in the knowledge store, and the tasks store.
+- **Outputs:** the artifacts the initiative needs, such as requirements with acceptance
+  criteria, RTM, UAT plan, change records and handoff.
+- **Validation:** the quality gate above, with an evidence link for each ticked line.
+- **Permissions:** drafting is free; baselines need the accountable owner, and messages
+  to stakeholders need the owner's yes.
+- **Examples:** “เก็บ requirement ระบบเบิกค่าใช้จ่าย พร้อมเกณฑ์ตรวจรับ” · “Turn these
+  interview notes into testable user stories.”

@@ -35,6 +35,20 @@ MAX_SKILL_LINES = 500
 MAX_SKILL_WORDS = 5_000
 NAME_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 README_ENTRY_PATTERN = re.compile(r"^-\s+([a-z0-9]+(?:-[a-z0-9]+)*)\s+—", re.MULTILINE)
+CONTRACT_HEADING = "## Skill contract"
+CONTRACT_FIELDS = (
+    "Inputs",
+    "Tools",
+    "Outputs",
+    "Validation",
+    "Permissions",
+    "Examples",
+)
+# "[What the skill needs]" but neither a Markdown link nor a short tag such as [P0].
+PLACEHOLDER_PATTERN = re.compile(r"\[[A-Z][^\]]{8,}\](?!\()")
+MIN_WORKFLOW_STEPS = 3
+MIN_EXAMPLES = 2
+TEMPLATE_SKILL = "skill-template"  # the only package that may hold placeholders
 APPROVED_ROUTER_OVERLAPS = {
     "webhook": frozenset({"data-lake", "external-integrations"}),
 }
@@ -134,6 +148,63 @@ def _parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
     return loaded, text[closing + 5 :]
 
 
+def _without_code_blocks(body: str) -> str:
+    """The body without fenced code, so a sample inside a fence never counts as content.
+
+    Indented fences count, and an unclosed one runs to the end, as Markdown renders it."""
+    kept: list[str] = []
+    fence = ""
+    for line in body.splitlines():
+        text = line.strip()
+        if fence:
+            if text.startswith(fence) and not text.strip(fence[0]):
+                fence = ""
+            continue
+        opening = re.match(r"`{3,}|~{3,}", text)
+        if opening:
+            fence = opening.group(0)
+        else:
+            kept.append(line)
+    return "\n".join(kept)
+
+
+def validate_contract(name: str, description: str, body: str) -> list[str]:
+    """Errors for a package without activation criteria, workflow steps or a full contract."""
+    label = f"{name}/SKILL.md"
+    errors: list[str] = []
+    if not re.search(r"\bUse (?:when|for|before|only|this)\b", description):
+        errors.append(f"{label}: description must say when to use it ('Use when ...')")
+    prose = _without_code_blocks(body)
+    before, _, section = prose.partition(f"\n{CONTRACT_HEADING}\n")
+    steps = re.findall(r"^(?:#+ )?(?:\d+\. |- \[ \] )\S", before, re.MULTILINE)
+    if len(steps) < MIN_WORKFLOW_STEPS:
+        errors.append(
+            f"{label}: needs a workflow of at least {MIN_WORKFLOW_STEPS} steps"
+        )
+    if not section:
+        errors.append(f"{label}: missing '{CONTRACT_HEADING}' section")
+        return errors
+    section = re.split(r"^#{1,2} ", section, maxsplit=1, flags=re.MULTILINE)[0]
+    items = {
+        match.group(1): " ".join(match.group(2).split())
+        for match in re.finditer(
+            r"^- \*\*(\w+):\*\*(.*(?:\n[ \t]+\S.*)*)", section, re.MULTILINE
+        )
+    }
+    for field in CONTRACT_FIELDS:
+        value = items.get(field, "")
+        if len(value) < 20:
+            errors.append(f"{label}: contract is missing or too short for {field}")
+        elif name != TEMPLATE_SKILL and PLACEHOLDER_PATTERN.search(value):
+            errors.append(f"{label}: contract still holds a placeholder for {field}")
+    examples = re.findall(r"“[^”]+”", items.get("Examples", ""))
+    if len(examples) < MIN_EXAMPLES:
+        errors.append(
+            f"{label}: contract needs at least {MIN_EXAMPLES} quoted examples"
+        )
+    return errors
+
+
 def validate_skill_package(skill_dir: Path) -> tuple[dict[str, Any], list[str]]:
     """Return compact package metrics and deterministic validation errors."""
     errors: list[str] = []
@@ -185,8 +256,16 @@ def validate_skill_package(skill_dir: Path) -> tuple[dict[str, Any], list[str]]:
         )
     elif "TODO" in description:
         errors.append(f"{skill_dir.name}/SKILL.md: description still contains TODO")
-    if body and not re.search(r"^#\s+\S", body, re.MULTILINE):
+    if frontmatter and not re.search(r"^#\s+\S", body, re.MULTILINE):
         errors.append(f"{skill_dir.name}/SKILL.md: missing H1 heading")
+    if frontmatter:
+        errors.extend(
+            validate_contract(
+                skill_dir.name,
+                description if isinstance(description, str) else "",
+                body,
+            )
+        )
 
     metadata_file = skill_dir / "agents" / "openai.yaml"
     if not metadata_file.is_file():

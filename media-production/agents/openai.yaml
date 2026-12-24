@@ -1,0 +1,4 @@
+interface:
+  display_name: "Media Production"
+  short_description: "Make, check and deliver video, image, sound, print and 3D"
+  default_prompt: "Use $media-production to turn this brief into finished files with the prod tools, check quality and rights, and prepare the hand-over."

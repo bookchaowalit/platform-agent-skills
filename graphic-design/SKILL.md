@@ -61,3 +61,18 @@ decoration. This skill holds the principles; the graphics engine
   look (what makes retro, minimal, jazz, dystopia, swiss … recognisable).
 - `references/critique.md` — read before delivering or when reviewing someone
   else's graphic: automatic checks vs. human checks, and common fixes.
+
+## Skill contract
+
+- **Inputs:** viewer, place and size, the one message, the one action, proof, brand
+  colours and the look wanted.
+- **Tools:** `book-production graphics` in book-production-platform, the brief template,
+  and the three references above.
+- **Outputs:** a concept, every size as a picture and editable SVG, a font list and the
+  request JSON.
+- **Validation:** the engine's automatic checks pass, and the human questions in
+  `references/critique.md` were answered on the rendered picture.
+- **Permissions:** drafts are free; using a client's or stock photo needs recorded
+  rights, and publishing needs the owner's yes.
+- **Examples:** “ทำโปสเตอร์โปรโมชันร้านขนม ให้เห็นราคาชัด” · “Why does this layout feel
+  crowded?”

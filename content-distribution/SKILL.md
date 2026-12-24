@@ -1,6 +1,6 @@
 ---
 name: content-distribution
-description: Plan, create, repurpose, and measure content for Solo Empire across search, social, email, and client-facing channels. Use when turning one idea or delivery insight into an editorial plan, SEO page, post series, newsletter, or distribution experiment.
+description: Plan, create, repurpose, and measure content for Solo Empire across search, social, email, and client-facing channels. Use when turning one idea or delivery insight into an editorial plan, SEO page, post series, newsletter, or distribution experiment. Not for explaining ranking or traffic changes and fixing existing pages (seo-client-service) or making video, sound and picture files (media-production).
 ---
 
 # Content Distribution
@@ -30,3 +30,19 @@ Turn useful expertise into channel-appropriate content that earns attention and 
 ## Handoff
 
 Deliver the source asset, channel variants, approval checklist, scheduling state, source notes, tracking links or naming, and the next measurement date.
+
+## Skill contract
+
+- **Inputs:** audience, offer, desired action, source material we may use, channels and
+  publication status.
+- **Tools:** `templates/roles/content-distribution/` in the architecture documents,
+  `plain-writing` for text, `graphic-design` for pictures, `media-production` for video
+  and sound.
+- **Outputs:** one source asset, channel variants, an approval checklist, source notes
+  and a measurement date.
+- **Validation:** every fact has a source, permissions are recorded, links open, and
+  `plain-writing` reports no high finding.
+- **Permissions:** drafts are free; publishing, scheduling and sending need the owner's
+  yes each time.
+- **Examples:** “เอาบทความนี้ไปทำโพสต์ Facebook กับอีเมล” · “Plan a month of posts from
+  these three case studies.”

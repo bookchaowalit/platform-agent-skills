@@ -32,3 +32,19 @@ Ship the smallest useful vertical slice while making quality, cost, security, an
 ## Completion standard
 
 Call a feature complete only when the acceptance examples work with a logged red/green run, the evaluation set passes its thresholds, the KPI plan names how the outcome is measured, failure behavior is understandable, checks pass, documentation names the owner, and a safe rollback or recovery path exists.
+
+## Skill contract
+
+- **Inputs:** the user and job, success metric, acceptance examples, data access, budget
+  and target environment.
+- **Tools:** the product repository's own stack and tests,
+  `references/delivery-loop.md`, and `templates/roles/ai-product-delivery/` in the
+  architecture documents.
+- **Outputs:** a working slice, its spec with AC IDs, an evaluation set with thresholds,
+  a release-readiness record and operating notes.
+- **Validation:** the completion standard above, with the test and evaluation output
+  attached.
+- **Permissions:** local and test work is free; production release, paid providers, new
+  accounts and client messages need the owner's yes.
+- **Examples:** “ทำแชตบอตตอบคำถามจากเอกสารร้าน พร้อมชุดทดสอบคำตอบ” · “Take this RAG
+  prototype to a production-ready release.”

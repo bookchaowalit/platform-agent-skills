@@ -1,0 +1,4 @@
+interface:
+  display_name: "Customer Onboarding and Support"
+  short_description: "First value, onboarding guides, tickets, priority and replies"
+  default_prompt: "Use $customer-onboarding-and-support to plan this customer's first useful result, or to record, prioritise and draft a reply to their report."

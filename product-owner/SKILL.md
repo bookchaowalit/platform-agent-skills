@@ -63,3 +63,18 @@ links, items refined and still not ready (with the gap), the iteration goal
 and whether it was met, acceptance decisions with evidence links, new
 backlog IDs from rejections and feedback, open change requests, and who must
 decide what next.
+
+## Skill contract
+
+- **Inputs:** the approved product direction, backlog items, ordering rule, capacity and
+  delivered evidence.
+- **Tools:** the tasks store, `backlog-and-acceptance-record.md`, and the DoR and DoD
+  template.
+- **Outputs:** an ordered backlog, ready items, an iteration goal, and accept or reject
+  decisions with reasons.
+- **Validation:** the top ten items trace to a requirement or KPI, and every acceptance
+  cites evidence.
+- **Permissions:** ordering and records are free; client acceptance, autopilot approval
+  and commitments belong to their named approver.
+- **Examples:** “จัดลำดับ backlog แล้วเลือกงานรอบหน้า” · “Can we accept this story with
+  these test results?”

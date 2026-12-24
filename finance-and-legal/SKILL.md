@@ -101,3 +101,18 @@ Report the stage, records made or checked, the figures with their sources,
 differences found, items marked `[ต้องยืนยัน]`, questions for a professional,
 the next due date, and the one decision the owner needs to make. Accepted
 scope goes to `project-management`.
+
+## Skill contract
+
+- **Inputs:** the stage asked about, approved scope and price, contract and service
+  terms, and the ledger or bank record for the period.
+- **Tools:** the sources and record templates above; without access to them, list what
+  is missing instead of filling it in.
+- **Outputs:** the record for the stage, a list of differences, dated obligations, and
+  drafts ready for approval.
+- **Validation:** totals recompute from their lines, each receipt matches one invoice or
+  stays unallocated, and every figure names its source.
+- **Permissions:** reading, checking and drafting are free; everything under Owner
+  approval needs the owner's yes.
+- **Examples:** “ลูกค้าโอนมาแล้ว ช่วยเช็กว่าตรงกับใบแจ้งหนี้ไหม” · “Check this contract
+  against the quote we sent.”
