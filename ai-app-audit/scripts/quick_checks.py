@@ -76,6 +76,7 @@ SEARCH_PATH = re.compile(
 RULE = r"\s*\(\s*\(?\s*(?P<open>true\s*\)?\s*\))?"
 USING = re.compile(rf"\busing{RULE}", re.IGNORECASE)
 WITH_CHECK = re.compile(rf"\bwith\s+check{RULE}", re.IGNORECASE)
+IF_EXISTS = re.compile(r"\bif\s+exists\b", re.IGNORECASE)
 RENAME = re.compile(rf"^\s*rename\s+to\s+(?P<new>{IDENT})", re.IGNORECASE)
 RESTRICTIVE = re.compile(r"^\s*as\s+restrictive\b", re.IGNORECASE)
 # Quoted names are matched first and kept; comments, strings and $$ bodies are blanked.
@@ -177,10 +178,10 @@ def read_tables(root: Path, sql: list[Path]) -> dict[str, Table]:
         for offset, kind, step in sorted(steps, key=lambda s: s[0]):
             place = (path.relative_to(root).as_posix(), line_of(text, offset))
             name = full_name(step["table"])
+            if name not in tables and IF_EXISTS.search(step.group()):
+                continue  # the database skips it when the table is not there yet
             if kind == "create":
-                # What was said about the table before this line had no effect on it.
-                if name not in tables or not tables[name].created:
-                    tables[name] = Table(place, created=True)
+                tables.setdefault(name, Table(place)).created = True
             elif kind == "drop":
                 tables.pop(name, None)
             elif kind == "rename":

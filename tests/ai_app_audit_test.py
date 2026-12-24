@@ -84,7 +84,13 @@ class QuickChecks(unittest.TestCase):
         self.assertEqual(checks({"1.sql": TABLE + again + again}), OPEN)
 
     def test_lock_before_the_table_exists_does_not_count(self) -> None:
-        self.assertEqual(checks({"1.sql": LOCK + TABLE}), OPEN)
+        skipped = LOCK.replace("table", "table if exists")
+        self.assertEqual(checks({"1.sql": skipped + TABLE}), OPEN)
+
+    def test_create_that_is_skipped_keeps_what_was_set(self) -> None:
+        policy = "create policy p on notes using (true);"
+        create = TABLE.replace("table", "table if not exists")
+        self.assertEqual(checks({"1.sql": LOCK + policy + create}), ["open-policy"])
 
     def test_table_in_another_schema_is_named_with_it(self) -> None:
         found = run_files({"1.sql": "create table api.orders (id int);"})
