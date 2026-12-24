@@ -8,7 +8,8 @@ output as private as the source all the same, since odd text can look like a nam
 
 A clean result is not proof of safety: rules set in a dashboard, and SQL inside functions, DO blocks or
 strings, are not seen. A workspace lockfile is taken to cover every package under it.
-The order of statements is followed simply: read chains of renames and "if exists" by hand.
+The order of statements is followed simply: read chains of renames and "if exists", and
+comments inside comments, by hand.
 
 Usage: quick_checks.py <app-folder>     (exit 0: checked, 2: not a folder)
 """
@@ -55,16 +56,17 @@ IN_ENV = re.compile(
 )
 SENSITIVE = re.compile(r"SERVICE_ROLE|SECRET|PRIVATE_KEY|PASSWORD")
 IDENT = r'(?:"[^"]+"|\w+)'
-TABLE = rf"(?P<table>{IDENT}(?:\s*\.\s*{IDENT})?)"
+NAME = rf"{IDENT}(?:\s*\.\s*{IDENT})?"
+TABLE = rf"(?P<table>{NAME})"
 ALTER = rf"\balter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?{TABLE}\s+"
 STEPS = {
     kind: re.compile(pattern, re.IGNORECASE)
     for kind, pattern in {
         "create": rf"\bcreate\s+(?:unlogged\s+)?table\s+(?:if\s+not\s+exists\s+)?{TABLE}",
-        "drop": rf"\bdrop\s+table\s+(?:if\s+exists\s+)?{TABLE}",
+        "drop": rf"\bdrop\s+table\s+(?:if\s+exists\s+)?{TABLE}(?P<more>(?:\s*,\s*{NAME})*)",
         "rename": rf"{ALTER}rename\s+to\s+(?P<new>{IDENT})",
-        "enable": rf"{ALTER}enable\s+row\s+level\s+security",
-        "disable": rf"{ALTER}disable\s+row\s+level\s+security",
+        "enable": rf"{ALTER}(?:[^;]*?,\s*)?enable\s+row\s+level\s+security",
+        "disable": rf"{ALTER}(?:[^;]*?,\s*)?disable\s+row\s+level\s+security",
         "policy": rf"\b(?P<verb>create|alter|drop)\s+policy\s+(?:if\s+exists\s+)?"
         rf"(?P<name>{IDENT})\s+on\s+{TABLE}(?P<rest>[^;]*)",
     }.items()
@@ -185,7 +187,8 @@ def read_tables(root: Path, sql: list[Path]) -> dict[str, Table]:
                     del tables[name]  # the table was not there, so nothing was changed
                 tables.setdefault(name, Table(place)).created = True
             elif kind == "drop":
-                tables.pop(name, None)
+                for dropped in [name, *map(full_name, re.findall(NAME, step["more"]))]:
+                    tables.pop(dropped, None)
             elif kind == "rename":
                 if name in tables and not tables[name].doubtful:
                     schema = name.split(".", 1)[0]

@@ -51,6 +51,10 @@ class QuickChecks(unittest.TestCase):
         self.assertEqual(checks({"1.sql": TABLE + LOCK}), [])
         self.assertEqual(checks({"1.sql": TABLE + LOCK, "2.sql": off}), OPEN)
         self.assertEqual(checks({"1.sql": TABLE + "drop table notes;"}), [])
+        both = "alter table notes add column a int, disable row level security;"
+        self.assertEqual(checks({"1.sql": TABLE + LOCK + both}), OPEN)
+        made_again = TABLE + LOCK + "drop table scratch, public.notes;" + TABLE
+        self.assertEqual(checks({"1.sql": made_again}), OPEN)
 
     def test_commented_out_lock_does_not_count(self) -> None:
         sql = f"/* first\nline */\n{TABLE}\n-- {LOCK}"
