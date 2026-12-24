@@ -25,3 +25,18 @@ Pause and ask for direction when the requested action needs an unapproved secret
 ## Handoff
 
 Report the risk, affected boundary, evidence, severity rationale, mitigation, remaining uncertainty, owner, and verification performed. Do not include the sensitive value itself.
+
+## Skill contract
+
+- **Inputs:** the system or change in scope, its data classes, users, integrations and
+  hosting.
+- **Tools:** `templates/roles/security-and-privacy/` in the architecture documents, the
+  repository's secret, dependency and code scans, and read-only access.
+- **Outputs:** a data classification, threat list, findings with severity and
+  mitigation, and a residual-risk or incident record.
+- **Validation:** each finding names the file, setting or request that proves it, and
+  scans that could not run are listed.
+- **Permissions:** read-only review is free; rotating keys, changing access, containing
+  an incident and notifying people need the owner's yes.
+- **Examples:** “ตรวจความปลอดภัยแอปนี้ก่อนเปิดให้ลูกค้าใช้” · “A key may have leaked in
+  a log; what do we do first?”

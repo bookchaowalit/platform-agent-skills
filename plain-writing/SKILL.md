@@ -111,3 +111,18 @@ needs before it goes out.
 - `references/english.md` — read when writing or fixing English text.
 - `references/document-shapes.md` — read when choosing the structure,
   sections and length of a document.
+
+## Skill contract
+
+- **Inputs:** the reader, what they should do after reading, the document type, the
+  facts and the language.
+- **Tools:** `scripts/check_writing.py`, `scripts/export_doc.py`,
+  `scripts/thai_polish.py` (public text only) and the references above.
+- **Outputs:** the finished text, its checker score, exported files when asked, and
+  findings kept on purpose.
+- **Validation:** the checker exits 0, every number and link matches the source, and
+  exported pages were looked at.
+- **Permissions:** writing is free; client or private text never goes to an outside
+  model, and sending is the owner's call.
+- **Examples:** “ช่วยแก้รายงานนี้ให้อ่านเหมือนคนเขียน” · “Turn these notes into a
+  one-page memo as DOCX.”

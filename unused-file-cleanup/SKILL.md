@@ -50,3 +50,16 @@ every removal needs verification and explicit approval.
 
 - `infra/scripts/utils/unused_files.py` — the read-only scanner
   (contract `solo-empire.unused-files.v1`); run through `task cleanup:unused`.
+
+## Skill contract
+
+- **Inputs:** the folder or file kind to scan, and anything known to be loaded at run
+  time.
+- **Tools:** `task cleanup:unused`, `rg`, `git log`, and the repository's checks.
+- **Outputs:** a table of candidates marked keep, archive or delete with reasons, and
+  the approved change.
+- **Validation:** each candidate was searched for by name and by dynamic use, and the
+  area's checks pass after the change.
+- **Permissions:** scanning is free; every deletion needs a yes for that exact list.
+- **Examples:** “หาไฟล์ที่ไม่ได้ใช้ใน infra ให้หน่อย” · “Which of these scripts are
+  dead?”

@@ -141,3 +141,18 @@ for auditing or writing a docpack.
 - `platform-ops-cli` `infra/scripts/docpack/make_pdfs.sh` and `build_html.py` — PDF pipeline
   (`task docpack:build`); needs Playwright headless Chromium and Sarabun
   fonts in `.runtime/fonts` (or `FONT_DIR`).
+
+## Skill contract
+
+- **Inputs:** the system ID, its tier, the owning checkout and the audience (internal or
+  client).
+- **Tools:** `task docpack:check`, `task docpack:build` and `task report:as-is-to-be` in
+  `platform-ops-cli`, and the references above.
+- **Outputs:** the documents the tier requires, their PDFs, an updated registry row and
+  a list of gaps.
+- **Validation:** `task docpack:check` reports no missing type for the system, and each
+  stated fact has a source or a `[ต้องยืนยัน]` mark.
+- **Permissions:** writing internal packs is free; sending or uploading a pack to anyone
+  needs the owner's yes.
+- **Examples:** “เอกสารของระบบนี้ครบหรือยัง” · “Bring this repository up to an L2
+  docpack.”

@@ -76,3 +76,18 @@ actions that are live in the environment you point at.
 - `../qa-testing/scripts/ui_login.mjs` saves a role session.
 - `../ux-review/references/production-test-accounts.md` sets the rules for review
   accounts on production.
+
+## Skill contract
+
+- **Inputs:** the running app's address, roles and sessions, use-case IDs, audience and
+  language of the captions.
+- **Tools:** `scripts/flow_video.mjs`, `../qa-testing/scripts/ui_login.mjs`, Playwright
+  browsers, and `ffmpeg` for MP4.
+- **Outputs:** one video per use case or role, captions, step frames, a page map and a
+  gallery page.
+- **Validation:** every storyboard frame was opened, no frame shows an error or private
+  data, and the run exited 0.
+- **Permissions:** read-only by default; writes only on local or staging, and sending a
+  video outside needs the owner's yes.
+- **Examples:** “อัดวิดีโอสอนใช้งานหน้าออกบิลให้พนักงานใหม่” · “Show what each role can
+  see in this app.”

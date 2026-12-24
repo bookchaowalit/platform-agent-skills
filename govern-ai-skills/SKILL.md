@@ -21,6 +21,9 @@ Keep the skill system small, discoverable, testable, and provider-neutral.
    move repeated deterministic logic into `infra/`, or make no skill change.
 4. Before adding a skill, define representative trigger prompts, inputs,
    output, owner, stop condition, approvals, failure cases, and verification.
+   Record them in the package: the description says when to use it and when
+   not to, and `## Skill contract` holds Inputs, Tools, Outputs, Validation,
+   Permissions and Examples. `scripts/skill_governance.py` enforces this.
 5. Use the active `skill-creator` scaffold for a new package. Keep reusable
    instructions in a skill package at this repository root; keep runtime code
    and operational commands in their owning repositories (`platform-ops-cli`
@@ -34,6 +37,10 @@ Keep the skill system small, discoverable, testable, and provider-neutral.
    budgets, or maximum context files as a side effect of skill maintenance.
 8. Run the skill validator, focused tests, and repository documentation checks
    before handoff.
+9. Try a new or changed skill before calling it done: give a fresh agent only
+   the skill and a made-up but realistic request, compare the result with the
+   Validation line, and check that similar requests still pick the neighbouring
+   skill. Report what failed and what was not tried.
 
 ## Decision rules
 
@@ -54,3 +61,18 @@ Keep the skill system small, discoverable, testable, and provider-neutral.
 Report the evidence-backed gap, whether a package was added or extended, files
 changed, routing behavior, context/token policy values, tests run, warnings,
 and the next safe action.
+
+## Skill contract
+
+- **Inputs:** the capability in question, evidence that it repeats, and the current
+  skill inventory.
+- **Tools:** `task audit`, `task check`, `scripts/skill_governance.py`, the role
+  coverage registry, and `skill-template`.
+- **Outputs:** a decision to extend, add, move to code or do nothing, with the changed
+  package, README line and test results.
+- **Validation:** `task check` passes, the contract section is complete, and
+  representative prompts pick the right skill.
+- **Permissions:** edits on a branch are free; model, token and cache policy, and
+  removal of a skill in use, need the owner's yes.
+- **Examples:** “เรายังขาด skill ด้านไหน” · “Do these two skills overlap, and which one
+  should stay?”

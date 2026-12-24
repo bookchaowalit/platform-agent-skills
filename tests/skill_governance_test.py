@@ -12,7 +12,13 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-from skill_governance import architecture_root, audit, validate_skill_package
+from skill_governance import (
+    CONTRACT_FIELDS,
+    architecture_root,
+    audit,
+    validate_contract,
+    validate_skill_package,
+)
 
 
 class SkillGovernanceTest(unittest.TestCase):
@@ -100,6 +106,74 @@ class SkillGovernanceTest(unittest.TestCase):
             self.assertTrue(
                 any("missing agents/openai.yaml" in error for error in errors)
             )
+
+
+GOOD_DESCRIPTION = "Do a job well. Use when the job comes up."
+GOOD_BODY = """
+# Good
+
+## Workflow
+
+1. Read the request.
+2. Do the work.
+3. Check the result.
+
+## Skill contract
+
+- **Inputs:** the request and the file it is about.
+- **Tools:** the repository's own check script and git.
+- **Outputs:** the changed file and a short report
+  that continues on a second line.
+- **Validation:** the check script exits with zero.
+- **Permissions:** drafts are free; sending needs a yes.
+- **Examples:** “Do the job for this file” · “ช่วยทำงานนี้ให้หน่อย”
+"""
+
+
+class SkillContractTest(unittest.TestCase):
+    def check(self, body=GOOD_BODY, description=GOOD_DESCRIPTION, name="good-skill"):
+        return validate_contract(name, description, body)
+
+    def test_complete_contract_passes(self):
+        self.assertEqual(self.check(), [])
+
+    def test_each_missing_field_is_named(self):
+        for field in CONTRACT_FIELDS:
+            with self.subTest(field=field):
+                body = GOOD_BODY.replace(f"- **{field}:**", "- ")
+                self.assertTrue(any(field in e for e in self.check(body)))
+
+    def test_description_needs_activation_criteria(self):
+        errors = self.check(description="Does a job for the people who need that job.")
+        self.assertTrue(any("when to use it" in e for e in errors))
+
+    def test_missing_section_and_workflow_are_reported(self):
+        errors = self.check("\n# Good\n\nOnly prose.\n")
+        self.assertTrue(any("missing '## Skill contract'" in e for e in errors))
+        self.assertTrue(any("workflow" in e for e in errors))
+
+    def test_contract_inside_a_code_block_does_not_count(self):
+        fenced = GOOD_BODY.replace(
+            "## Skill contract", "```md\n## Skill contract"
+        ) + "```\n"
+        self.assertTrue(
+            any("missing '## Skill contract'" in e for e in self.check(fenced))
+        )
+
+    def test_fields_after_the_section_do_not_count(self):
+        body = GOOD_BODY.replace("- **Examples:**", "## Other\n\n- **Examples:**")
+        self.assertTrue(any("Examples" in e for e in self.check(body)))
+
+    def test_one_example_is_not_enough(self):
+        body = GOOD_BODY.replace(" · “ช่วยทำงานนี้ให้หน่อย”", "")
+        self.assertTrue(any("quoted examples" in e for e in self.check(body)))
+
+    def test_placeholders_only_pass_in_the_template(self):
+        body = GOOD_BODY.replace(
+            "the request and the file it is about.", "[What the skill needs to start]"
+        )
+        self.assertTrue(any("placeholder" in e for e in self.check(body)))
+        self.assertEqual(self.check(body, name="skill-template"), [])
 
 
 if __name__ == "__main__":

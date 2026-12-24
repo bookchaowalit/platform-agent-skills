@@ -113,3 +113,18 @@ commit/push/deploy evidence, credential/service limitations, and any follow-up
 task. Follow the repository's automatic release closeout preference for scoped
 Git and documented non-production deployment actions; retain approval gates for
 production, destructive, paid, credential, and external-message actions.
+
+## Skill contract
+
+- **Inputs:** the operation wanted, the system it acts on, and whether it reads or
+  writes.
+- **Tools:** `platform-ops-cli` tasks, the MCP server in `platform-mcp-aggregator`, the
+  owning service's API, `rg` and `git`.
+- **Outputs:** the structured result of the operation, or a scoped change with the
+  commands run and what could not be checked.
+- **Validation:** the owning repository's narrow checks pass, and a written record is
+  read back from its source.
+- **Permissions:** read-only calls are free; writes follow the owning repository's
+  rules; credentials stay in the secret store and are never printed.
+- **Examples:** “เช็กงานค้างจาก Tasks API แล้วสรุปให้หน่อย” · “Add an MCP tool for this
+  existing CLI command.”

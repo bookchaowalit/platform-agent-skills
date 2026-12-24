@@ -88,3 +88,18 @@ Report suites run with results, TC coverage of priority requirements, open
 defects by severity, UAT status, instrumentation check results, the red/green log status per
 AC, the scorecard level (`app_goal_scorecard.py`) where it applies,
 exit-criteria verdict, and next action.
+
+## Skill contract
+
+- **Inputs:** requirements with IDs, the build or URL under test, roles, test data and
+  the release target.
+- **Tools:** the repository's own suites, `scripts/ui_review.mjs`, `ui_login.mjs`,
+  `ui_signoff.py`, and the test templates.
+- **Outputs:** a test strategy or cases, run results, defects, a UI sign-off and a
+  release verdict.
+- **Validation:** each priority requirement maps to a test, each result names its
+  command and date, and untested cases stay listed.
+- **Permissions:** local and staging tests are free; production data, real payments and
+  signing for the client are not.
+- **Examples:** “เขียน test case ระบบจองคิว แล้วบอกว่าพร้อมปล่อยไหม” · “Check this UI
+  change before we merge it.”

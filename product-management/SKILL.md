@@ -83,3 +83,18 @@ instrumentation status, launch plan status, open experiments, the latest
 outcome review verdict and its backlog task links, the scorecard level
 (`app_goal_scorecard.py`) for Tier A/B, roadmap, screen/flow coverage, open decisions, and
 who must approve them.
+
+## Skill contract
+
+- **Inputs:** user evidence, business outcome, constraints, the existing docpack and
+  live usage data.
+- **Tools:** `templates/sdlc/` and `templates/positions/` in the architecture documents,
+  the tasks store, and `flow-video` for built flows.
+- **Outputs:** the PRD, KPI plan, roadmap, launch plan or outcome review the request
+  needs.
+- **Validation:** each priority feature traces to evidence, each KPI has a formula and
+  baseline or a plan to measure it, and planned screens are labelled.
+- **Permissions:** drafts are free; pricing, scope promises and launch are the owner's
+  decisions.
+- **Examples:** “เขียน PRD ฟีเจอร์แจ้งเตือนสต็อกใกล้หมด” · “What should we measure after
+  this release?”

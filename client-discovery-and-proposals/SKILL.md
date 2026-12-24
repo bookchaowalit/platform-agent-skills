@@ -30,3 +30,18 @@ Convert vague interest into a decision-ready offer without overpromising or doin
 ## Handoff
 
 Once accepted, move the work into the client's own `bookchaowalit-freelance/<client>` repository, preserve the signed scope and assumptions, create milestones and acceptance checks, and identify the person responsible for client communication.
+
+## Skill contract
+
+- **Inputs:** the client's message or brief, who decides, budget range, deadline,
+  constraints and proof we may cite.
+- **Tools:** `templates/roles/client-discovery-and-proposals/` in the architecture
+  documents, the CRM record, and `plain-writing` for the final text.
+- **Outputs:** an opportunity brief, open questions, scope options, a proposal draft and
+  a sales-to-delivery handoff.
+- **Validation:** every deliverable has an acceptance check, exclusions are written,
+  totals add up, and each claim has proof.
+- **Permissions:** drafts are free; prices, commitments and sending are the owner's
+  decision.
+- **Examples:** “ลูกค้าอยากได้เว็บร้านกาแฟ ช่วยเตรียมคำถามและขอบเขตงาน” · “Draft two
+  proposal options from these call notes.”

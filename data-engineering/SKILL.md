@@ -59,3 +59,18 @@ change:
 task contracts:check
 task docs:check
 ```
+
+## Skill contract
+
+- **Inputs:** consumer decision, owner, source permission, grain, volume, freshness,
+  privacy class and retention.
+- **Tools:** `data-lake-pipelines` and its tests, `templates/roles/data-engineering/` in
+  the architecture documents, and the contract checks above.
+- **Outputs:** a data contract, pipeline change, quality and lineage evidence, and a
+  replay or rollback path.
+- **Validation:** source and target reconcile, invalid rows are quarantined and counted,
+  and a second run changes nothing.
+- **Permissions:** reads and local runs are free; production releases, breaking
+  contracts, access grants and deletion need the accountable owner.
+- **Examples:** “เพิ่มแหล่งข้อมูลยอดขายรายวันเข้า data lake” · “Backfill last month
+  after the schema change without duplicates.”

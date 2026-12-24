@@ -63,3 +63,18 @@ caching, and provider accounting vary by client.
 ## Solo Empire handoff
 
 Report the files changed, workflow contract, approval points, tests run, known failure modes, and the next safe action. Update the owning documentation when the workflow changes repository behavior.
+
+## Skill contract
+
+- **Inputs:** the job to automate, who owns it, the tools and data it may touch, its
+  stop condition and cost limit.
+- **Tools:** existing CLI, MCP tools and scripts of the owning repository; an evaluation
+  set; no new integration unless a gap is shown.
+- **Outputs:** a workflow contract (steps, inputs, outputs, owner, stop condition),
+  approval points, evaluation cases and known failure modes.
+- **Validation:** the eight failure cases in step 8 were run or are named as not run,
+  and a retry does not repeat a write.
+- **Permissions:** design and read-only tests are free; sending, publishing, production
+  changes, spending and deletion need the owner's yes.
+- **Examples:** “ออกแบบ agent ที่อ่านอีเมลลูกค้าแล้วร่างคำตอบ ให้คนอนุมัติก่อนส่ง” ·
+  “Review why this agent loop retries the same tool call forever.”

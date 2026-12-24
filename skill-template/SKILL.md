@@ -12,10 +12,10 @@ section short; the frontmatter description is the trigger contract.]
 
 ## Workflow
 
-- [ ] Read the relevant repository guidance and current source of truth.
-- [ ] [First task-specific step]
-- [ ] [Next task-specific step]
-- [ ] Verify the result with the narrowest relevant check.
+1. Read the relevant repository guidance and current source of truth.
+2. [First task-specific step]
+3. [Next task-specific step]
+4. Verify the result with the narrowest relevant check.
 
 ## Decision rules
 
@@ -29,4 +29,16 @@ section short; the frontmatter description is the trigger contract.]
 - `assets/<file>` — [Use when ...]
 
 [Delete unused resource entries and this instruction before publishing the
-skill. Do not add a README, changelog, or installation guide inside a skill.]
+skill. Fill every line of the contract below; the governance check rejects a
+package that misses one or still holds a placeholder. Do not add a README, changelog, or installation guide inside a skill.]
+
+## Skill contract
+
+- **Inputs:** [What the skill needs before it can start]
+- **Tools:** [Commands, scripts, templates and MCP tools it uses, and what happens when
+  one is missing]
+- **Outputs:** [The files, records or answer it leaves behind]
+- **Validation:** [How to prove the output is right, as checks someone can run]
+- **Permissions:** [What is free, and what needs the owner's yes]
+- **Examples:** “[A real request in the owner's words]” · “[A second request that should
+  also pick this skill]”

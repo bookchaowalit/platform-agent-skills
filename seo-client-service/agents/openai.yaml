@@ -1,0 +1,4 @@
+interface:
+  display_name: "SEO Client Service"
+  short_description: "Search baselines, drop diagnosis, fix lists, client reports"
+  default_prompt: "Use $seo-client-service to explain this change in search traffic with evidence and list the first fixes to propose."

@@ -112,3 +112,18 @@ about an outage. The owning repository's release rules apply as well.
 Report the service and its current state, what was changed with times, the
 evidence that it works, the rollback point, the cause with how sure you are,
 what was not checked, and follow-ups with owners and dates.
+
+## Skill contract
+
+- **Inputs:** the service, its owner and health URL, what changed last, the symptom or
+  planned change, and the backup in question.
+- **Tools:** the registry, the host's manual and runbooks above, read-only logs and
+  metrics, and the record templates.
+- **Outputs:** a change plan and result, an incident timeline and review, a drill
+  record, or a ranked service review.
+- **Validation:** a real request or page was checked from outside after the action, and
+  a restore was compared by count and newest record.
+- **Permissions:** read-only diagnosis is free; changes need a standing rule or a yes,
+  and the items under Owner approval always need one.
+- **Examples:** “เว็บล่ม ช่วยดูว่าเกิดอะไรขึ้น” · “Plan this database upgrade with a
+  rollback we can trust.”

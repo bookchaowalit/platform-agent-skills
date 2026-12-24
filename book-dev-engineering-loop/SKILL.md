@@ -1,6 +1,6 @@
 ---
 name: book-dev-engineering-loop
-description: Execute one bounded Book Dev task from the daily engineering-loop handoff with repository isolation, verification evidence, and explicit approval gates.
+description: Execute one bounded Book Dev task from the daily engineering-loop handoff with repository isolation, verification evidence, and explicit approval gates. Use when acting on a Book Dev execution ticket or the daily engineering-loop queue. Not for work outside that queue or for splitting one goal across sub-agents (subagent-orchestration).
 ---
 
 # Book Dev Engineering Loop
@@ -100,3 +100,16 @@ Return a compact report containing:
 
 If the task is not safe to execute, record the reason and stop. Do not claim
 completion from a clean tree, a generated report, or a green unrelated test.
+
+## Skill contract
+
+- **Inputs:** one execution ticket, its repository path and its acceptance evidence.
+- **Tools:** git, the selected repository's own scripts and tests, and `task
+  book-dev:dispatch:*` in `platform-ops-cli`.
+- **Outputs:** the scoped change and the handoff result listed above.
+- **Validation:** the repository's documented checks pass on the final files, and the UI
+  gate passes when a user sees the change.
+- **Permissions:** work only in the selected repository; every item under Approval gates
+  needs the owner's yes.
+- **Examples:** “ทำ ticket ปัจจุบันของ Book Dev ให้จบหนึ่งงาน” · “Pick up the current
+  execution ticket and hand back evidence.”

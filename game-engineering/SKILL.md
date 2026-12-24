@@ -73,3 +73,17 @@ has no entry; add one with `stage: idea`.
 - At least one playtest round recorded; no open crash or softlock.
 - Evidence (build ids, profiler captures, playtest record) is linked, and
   anything not verified is named as not verified.
+
+## Skill contract
+
+- **Inputs:** the game's `games.yaml` entry, stage, target platforms and the question
+  this piece of work must answer.
+- **Tools:** the chosen engine's headless build, its test framework and profiler, and
+  the position templates named above.
+- **Outputs:** a technical design, a playable build per target, a slice and playtest
+  record, and an updated stage.
+- **Validation:** the lines under Done means, with build IDs and device measurements.
+- **Permissions:** prototypes are free; store accounts, signing keys, fees and store
+  submission are the owner's.
+- **Examples:** “ทำต้นแบบเกมพัซเซิลบนเว็บ แล้ววางแผน playtest” · “The frame rate drops
+  on the low-end phone; find the cause.”

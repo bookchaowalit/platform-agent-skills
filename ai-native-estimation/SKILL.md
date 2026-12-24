@@ -1,6 +1,6 @@
 ---
 name: ai-native-estimation
-description: Estimate AI-assisted project delivery by decomposing modules, staging readiness questions, planning parallel workstreams, separating effort from human and external waits, modeling critical paths, uncertainty, and actual-vs-estimate calibration.
+description: Estimate AI-assisted project delivery by decomposing modules, staging readiness questions, planning parallel workstreams, separating effort from human and external waits, modeling critical paths, uncertainty, and actual-vs-estimate calibration. Use when asked how long AI-assisted work takes, before committing to a date, or to compare an estimate with what happened. Not for pricing or proposals (client-discovery-and-proposals) or tracking a running project (project-management).
 ---
 
 # AI-Native Estimation
@@ -173,3 +173,18 @@ After completion, append actuals and classify variance as scope, dependency,
 tool/agent execution, human review, verification, rework, or waiting. Do not
 store raw prompts, secrets, private payloads, or provider credentials in the
 record. Use the owning project or engagement evidence boundary.
+
+## Skill contract
+
+- **Inputs:** the items listed under Inputs above; without scope or an acceptance bar,
+  only a discovery range is possible.
+- **Tools:** `references/estimate-template.md`, the requirement or plan documents,
+  repository history, and past estimate records.
+- **Outputs:** module map, wait-state list, and P50, P80 and P95 calendar ranges with
+  assumptions and owners (`references/estimate-template.md`).
+- **Validation:** no parallel work is summed as serial, every wait has an owner and a
+  date, and the arithmetic is rechecked from the module rows.
+- **Permissions:** an estimate is a draft; a date or price given to a client is the
+  owner's decision.
+- **Examples:** “งานนี้ใช้เวลากี่วัน ถ้าให้ AI เขียนโค้ดแล้วคนตรวจ” · “Give me a P80
+  date for these five modules with two provider approvals.”

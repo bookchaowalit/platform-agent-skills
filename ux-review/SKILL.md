@@ -91,3 +91,18 @@ Report with `references/report-format.md`.
   capture, page audit, sign-off and the release gate. `ui_review.mjs` also runs the
   visual baseline diff, axe-core and the mobile performance pass. Browser and device
   setup is in `../qa-testing/references/browsers-and-tools.md`.
+
+## Skill contract
+
+- **Inputs:** the running app's address, roles and accounts, test data, widths, and the
+  parts in scope.
+- **Tools:** `scripts/ui_states.mjs`, the capture and sign-off scripts in
+  `../qa-testing/scripts/`, `../flow-video/`, and the references above.
+- **Outputs:** an evidence folder, findings with severity, fixes with before and after,
+  and a list of owner decisions.
+- **Validation:** every page in scope was looked at at every width, and each fix was
+  captured again.
+- **Permissions:** production stays read-only; business choices and any write on
+  production need the owner's yes.
+- **Examples:** “ตรวจ UX ทั้งแอปนี้ แล้วแก้จุดที่ใช้ยาก” · “Users say checkout is
+  confusing on phones; review it.”
