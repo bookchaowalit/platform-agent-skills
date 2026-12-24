@@ -116,8 +116,12 @@ class QuickChecks(unittest.TestCase):
     def test_table_made_by_the_host_is_followed(self) -> None:
         policy = "create policy p on storage.objects for select using (true);"
         self.assertEqual(checks({"1.sql": policy}), ["open-policy"])
+        named = policy.replace("policy p", 'policy "read if exists"')
+        self.assertEqual(checks({"1.sql": named}), ["open-policy"])
         off = "alter table storage.objects disable row level security;"
         self.assertEqual(checks({"1.sql": off}), OPEN)
+        maybe = off.replace("table", "table if exists")
+        self.assertEqual(checks({"1.sql": maybe}), OPEN)
         later = "create policy p on notes using (id = 1);" + TABLE
         self.assertEqual(checks({"1.sql": later}), OPEN)
 

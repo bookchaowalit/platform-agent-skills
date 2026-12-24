@@ -130,6 +130,7 @@ class Table:
     place: Place
     created: bool = False  # False: made by the host, or outside this group of files
     locked: bool | None = None  # None: the files do not say
+    doubtful: bool = False  # Known only from "alter table if exists"
     # Policy name -> where it was last changed, and which of its two rules are "true".
     policies: dict[str, tuple[Place, set[str]]] = field(default_factory=dict)
 
@@ -178,9 +179,9 @@ def read_tables(root: Path, sql: list[Path]) -> dict[str, Table]:
         for offset, kind, step in sorted(steps, key=lambda s: s[0]):
             place = (path.relative_to(root).as_posix(), line_of(text, offset))
             name = full_name(step["table"])
-            if name not in tables and IF_EXISTS.search(step.group()):
-                continue  # the database skips it when the table is not there yet
             if kind == "create":
+                if name in tables and tables[name].doubtful:
+                    del tables[name]  # the table was not there, so nothing was changed
                 tables.setdefault(name, Table(place)).created = True
             elif kind == "drop":
                 tables.pop(name, None)
@@ -189,9 +190,13 @@ def read_tables(root: Path, sql: list[Path]) -> dict[str, Table]:
                     schema = name.split(".", 1)[0]
                     tables[f"{schema}.{plain(step['new'])}"] = tables.pop(name)
             elif kind == "policy":
-                apply_policy(tables.setdefault(name, Table(place)), step, place)
+                table = tables.setdefault(name, Table(place))
+                table.doubtful = False
+                apply_policy(table, step, place)
             else:
-                tables.setdefault(name, Table(place)).locked = kind == "enable"
+                doubtful = bool(IF_EXISTS.search(step.group()))
+                table = tables.setdefault(name, Table(place, doubtful=doubtful))
+                table.locked = kind == "enable"
     return tables
 
 
