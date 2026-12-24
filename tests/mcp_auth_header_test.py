@@ -96,7 +96,7 @@ class HeaderHelperTest(unittest.TestCase):
             done('{"Authorization": "Basic abc"}'),
             done('{"Authorization": "Bearer a b"}'),
             done('{"Authorization": "Bearer a,b"}'),
-            done('{"Authorization": "Bearer a\\\\"b"}'),
+            done(json.dumps({"Authorization": 'Bearer a"b'})),
             done('{"Authorization": "Bearer a=b"}'),
             done('{"Authorization": "Bearer ="}'),
             done('{"Authorization": "Bearer ok", "X-Other": "1"}'),
