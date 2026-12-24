@@ -1,0 +1,26 @@
+[
+  {
+    "check": "no-lockfile",
+    "file": "package.json",
+    "line": 1,
+    "detail": "package versions are not pinned by a lockfile"
+  },
+  {
+    "check": "secret-in-browser",
+    "file": "src/client.js",
+    "line": 3,
+    "detail": "VITE_SUPABASE_SERVICE_ROLE_KEY is built into the page anyone can open"
+  },
+  {
+    "check": "no-row-level-security",
+    "file": "supabase/migrations/001_start.sql",
+    "line": 9,
+    "detail": "table orders: row level security is not on in the SQL files"
+  },
+  {
+    "check": "open-policy",
+    "file": "supabase/migrations/001_start.sql",
+    "line": 17,
+    "detail": "policy lets every caller it names through; confirm this is meant"
+  }
+]
