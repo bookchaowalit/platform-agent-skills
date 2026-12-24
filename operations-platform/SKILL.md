@@ -1,6 +1,6 @@
 ---
 name: operations-platform
-description: Run live Solo Empire services safely — plan a production change with checks and rollback, verify it afterwards, respond to an outage or failed job, prove a backup by restoring it, and review reliability, capacity and cost. Use when something is down, slow or failing (ระบบล่ม, งานล้ม), before or after a risky deploy, migration or host change, when writing an operating runbook, or when planning a restore drill or service review. Not for designing the architecture (solution-architecture), a suspected leak or intrusion (security-and-privacy first), or choosing which Solo Empire tool to call (ai-agents).
+description: Run live Solo Empire services safely — plan a production change with checks and rollback, verify it afterwards, respond to an outage or failed job, prove a backup by restoring it, and review reliability, capacity and cost. Use when something is down, slow or failing (ระบบล่ม, งานล้ม), before or after a risky deploy, migration or host change, when writing an operating runbook, or when planning a restore drill or service review. Not for designing the architecture (solution-architecture), a suspected leak or intrusion (security-and-privacy first), data pipeline failures, replays or data-product releases (data-engineering), or choosing which Solo Empire tool to call (ai-agents).
 ---
 
 # Operations and Platform
@@ -16,7 +16,7 @@ back quickly when they break.
 | Record templates | space `architecture-docs`: `templates/roles/operations-platform/` |
 | Existing runbooks | space `architecture-docs`: `operations/runbooks/`, `operations/platform/` |
 | What runs where, and its health URL | the hub registry (`repository-catalog/`) |
-| How to work on a host | that host's own `AGENTS.md`, read before the first command |
+| How to work on a host | that host's own agent manual (`AGENTS.md`, or the one the hub names), read before the first command |
 
 If no runbook covers the service, say so and write one from
 `runbook.md` as part of the work.
@@ -32,22 +32,30 @@ If no runbook covers the service, say so and write one from
 
 1. Name the service, owner, affected users, dependencies and data touched.
 2. Write in `change-plan.md`: checks before, exact steps, the test that proves
-   it worked, the stop condition, and the rollback command or version.
+   it worked, the stop condition, the rollback command or version, the time window, and
+   how long to watch it afterwards. Tell users ahead if they may notice; messages
+   to clients need the owner's yes.
 3. Confirm the rollback is possible. A change that cannot be undone (dropped or
    rewritten data, DNS, billing) needs the owner's yes, and a backup that has
    been verified first.
-4. Record the state before: version, health, key figures.
-5. Make one change at a time. Run long remote work detached so a lost
+4. Have approval before executing: a standing owner rule that covers this kind of
+   change, or a yes for this one. Add specialist review when it touches security
+   or data. In an incident, the incident lead may approve containment.
+5. Record the state before: version, health, key figures.
+6. Make one change at a time. Run long remote work detached so a lost
    connection cannot stop it halfway.
-6. Verify what a user would see: the health URL, a main page or a real request,
-   the logs, and the data. An exit code of zero is not proof.
-7. If the stop condition is met, roll back first and investigate afterwards.
+7. Verify what a user would see: the health URL, a main page or a real request,
+   the logs, and the data. An exit code of zero is not proof. Keep watching
+   until the agreed time ends before closing the change.
+8. If the stop condition is met, stop. Roll back first and investigate
+   afterwards; when there is no way back, contain it and escalate to the owner.
    Write the result in `post-change-record.md`.
 
 ## Incident
 
 1. Confirm it from outside the service. Note the start time, who is affected
-   and what still works.
+   and what still works. Set the severity, and name the incident lead, the
+   service owner and how often to report.
 2. Look at what changed last: deploys, config, certificates, expired tokens,
    quotas, disk, and the provider's status page.
 3. Save the logs and the state before restarting anything.
@@ -66,7 +74,9 @@ If data may have leaked or someone got in, stop and use
 
 1. State the scenario, how much data may be lost, and how long recovery may
    take. Mark missing targets `[ต้องยืนยัน]`.
-2. Restore into a separate place, never over the live service.
+2. Restore into an isolated, approved environment, never over the live service.
+   Cut its access to live databases, queues, email and payments before starting
+   the application. Keep evidence that shows systems or data restricted.
 3. Check integrity, record counts, the newest record, and that the application
    can use the data.
 4. Record the backup used, actual time taken, actual data loss and gaps in
@@ -86,14 +96,16 @@ actions ranked by user impact and likelihood, each with an owner and a date.
 - After two failed attempts at the same fix, stop, restore the last good state
   and look at the evidence again.
 - A failing check is fixed, not skipped or silenced.
-- An alert nobody acts on is changed or removed, with a record.
+- An alert nobody acts on may only lack an owner. Raise it with the operations
+  owner; change or retire it only with an approved record.
 - Never print secrets or client data in logs, records or chat.
 
 ## Owner approval
 
-Ask before spending money, deleting data that has no verified backup, changes
+No recorded approval for a production change means ask. Always ask before
+spending money, deleting data that has no verified backup, changes
 that cannot be undone, turning off a security control, or messages to clients
-about an outage. Follow the owning repository's own release rules for the rest.
+about an outage. The owning repository's release rules apply as well.
 
 ## Handoff
 

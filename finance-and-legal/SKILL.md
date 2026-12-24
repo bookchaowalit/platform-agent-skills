@@ -23,8 +23,9 @@ stale.
 | Money exceptions (wrong amount, refund, dispute) | `knowledge-base`: `roles/MONEY-EXCEPTION-FLOW.md` |
 | Record templates | `architecture-docs`: `templates/roles/finance-and-legal/` |
 
-Rates, percentages and day counts live in the service terms. Read them there
-each time; never quote them from memory or copy them into this skill.
+Rates, percentages and day counts live in the service terms, not in this skill.
+A new quote uses the current terms. Work already agreed uses the version the
+client accepted, so read that version from the engagement record.
 
 ## Workflow
 
@@ -34,21 +35,30 @@ has its record.
 1. **Quote.** Take scope, exclusions and acceptance basis from
    `client-discovery-and-proposals`, and effort from `ai-native-estimation`.
    Work out cost, margin, currency, tax inputs, payment milestones and expiry
-   in `pricing-and-quote.md`. Fill the quote form and attach the service terms.
+   in `pricing-and-quote.md`. The owner approves the price before it goes into a
+   proposal or negotiation. Fill the generated quote form, which carries the
+   client copy of the terms; never send the source `SERVICE-TERMS.md`, which has
+   internal notes. The form prints a deposit and fixed installments: check the
+   printed schedule against the approved terms, and hold an hourly or monthly
+   quote until it shows month-end billing.
 2. **Contract.** List parties, scope, fees, acceptance, IP, confidentiality,
    personal data, liability, warranty, termination, law and renewal in
    `contract-review.md`. Compare each with the approved quote. Give every
    difference and obligation an owner and a date.
-3. **Invoice.** Check the accepted milestone, the agreed price, tax inputs,
-   recipient, invoice number and due date in `invoice-control.md`. No
-   acceptance evidence, no invoice, unless the contract bills in advance (a
-   deposit, for example).
-4. **Reconcile.** Match each receipt to one invoice by customer, amount, date
-   and reference in `payment-reconciliation.md`. Show expected, billed,
+3. **Invoice.** Name the billing event the agreement sets (deposit, delivery for
+   testing, acceptance or month end) and its evidence. Check price, tax inputs,
+   recipient, invoice number and due date in `invoice-control.md`. No evidence
+   of that event, no invoice. The delivery owner confirms the event and the
+   finance owner approves issue.
+4. **Reconcile.** Send a marketplace payout that combines sales, fees and
+   refunds through MX-08 in `MONEY-EXCEPTION-FLOW.md`. Otherwise match each receipt to one invoice by customer, currency,
+   amount, date and reference in `payment-reconciliation.md`. Show expected, billed,
    received, withheld tax, fees, disputed and overdue as separate figures.
-   For late items, draft the reminder the service terms allow.
+   For late items, follow the reminder dates, status change and escalation in
+   `MONEY-EXCEPTION-FLOW.md`, and draft the reminder.
 5. **Compliance.** List each obligation with jurisdiction, trigger, owner, due
-   date, evidence and adviser in `compliance-review.md`.
+   date, evidence and adviser in `compliance-review.md`. Put open ones in the
+   task system. Raise a missed or unclear one with the owner at once.
 6. **Renew or close.** Confirm the balance, open obligations, access removal,
    data return or deletion, and retention in `renewal-close.md`.
 
@@ -60,12 +70,13 @@ has its record.
 - When a quote or contract differs from the service terms, the quote or
   contract wins. Name the difference.
 - An issued invoice is not edited or backdated. Correct it with a credit and a
-  new invoice.
+  new invoice. A payment extension agreed in writing is not a correction: update
+  the due date in the ledger as MX-01 says.
 - Uncertain money stays unallocated until someone confirms what it is for.
 - Clauses on IP, confidentiality, personal data and liability, and any tax
   treatment, go to a qualified professional. Give the question to ask, not the
-  answer. Check the status line of the service terms: while it says draft, tell
-  the owner before the terms go to a client.
+  answer. While the service terms are marked draft or still await legal review,
+  hold the client copy and tell the owner what is missing.
 - Look up current tax rates, thresholds and filing dates at the official source
   and give the link and the date read.
 
@@ -73,7 +84,8 @@ has its record.
 
 Stop with a finished draft and ask before any of these: sending a quote,
 contract, invoice or reminder; agreeing a discount, refund, write-off or
-changed term; signing; paying or charging. Say whether each record is draft,
+changed term; signing; paying or charging; answering a chargeback, whether by sending
+evidence or accepting it. Say whether each record is draft,
 approved, sent or paid, and never report a step without its evidence.
 
 ## Privacy
