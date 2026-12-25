@@ -1,6 +1,6 @@
 ---
 name: seo-client-service
-description: Run evidence-based SEO for a client site or our own — baseline from Search Console, technical checks, ranking or traffic drop diagnosis (อันดับตก, คนเข้าเว็บลด), page-group and title proposals, a prioritised fix list, monthly client reports and before/after checks. Use when asked why search traffic changed, what to fix first, to prepare an SEO retainer report (รายงาน SEO รายเดือน), or to propose changes to existing pages. Not for writing new posts or a content calendar (content-distribution), redesigning pages (graphic-design or ux-review), or quoting the retainer (client-discovery-and-proposals).
+description: Run evidence-based SEO for a client site or our own — baseline from Search Console, technical checks, ranking or traffic drop diagnosis (อันดับตก, คนเข้าเว็บลด), page-group and title proposals, a prioritised fix list, monthly client reports, a monthly check of whether AI answers name the client, and before/after checks. Use when asked why search traffic changed, what to fix first, to prepare an SEO retainer report (รายงาน SEO รายเดือน), or to propose changes to existing pages. Not for writing new posts or a content calendar (content-distribution), redesigning pages (graphic-design or ux-review), or quoting the retainer (client-discovery-and-proposals).
 ---
 
 # SEO Client Service
@@ -41,9 +41,54 @@ making. Read first, propose second, change only with permission.
    broken, fix it all and say the comparison is loose.
 8. **Check and report.** Compare at the planned date and say improved, no
    clear change or worse. The monthly report has: what happened, why we think
-   so, what was done, one fix list and what we need from the client. A
+   so, what was done, one fix list, what we need from the client and, once its
+   questions are agreed, the AI answer check below. A
    one-off question gets a short reply in the same order; working notes and
    confidence scores stay internal.
+
+## Monthly AI answer check
+
+Does AI name this client when a buyer asks? Do this by hand, once a month, with
+no paid tool.
+
+1. **Agree 10 questions** with the client that a real buyer would ask, without
+   the client's name in them. Keep the same wording every month. If a question
+   must change, say so and start a new baseline.
+2. **Ask each one** in ChatGPT, Gemini and Google AI Mode: a new chat each time,
+   signed out or with memory off where the tool allows it, same language and
+   location. Keep the first answer; do not ask again to get a better one.
+3. **Record every answer** in the client's private folder: date, tool, question,
+   whether the client is named, and which page is cited (any site, or none).
+4. **Report** the count per tool, the change since last month and one fix to
+   make next. That fix counts toward the five in the fix list.
+
+Record, one row per question and tool (made-up data, then an empty row to copy):
+
+| Date | Tool | Question | Client named | Page cited |
+| --- | --- | --- | --- | --- |
+| 2030-02-04 | ChatGPT | Q1: Which shop repairs coffee machines near me? | Yes | `example.com/repair` |
+| 2030-02-04 | Gemini | Q1: Which shop repairs coffee machines near me? | No | none |
+| | | | | |
+
+Report table (made-up data):
+
+| Tool | Named this month | Named last month | Change |
+| --- | --- | --- | --- |
+| ChatGPT | 3 of 10 | 2 of 10 | +1 |
+| Gemini | 1 of 10 | 1 of 10 | 0 |
+| Google AI Mode | 2 of 10 | not checked | no comparison |
+
+> Next fix: add prices and service area to the repair page.
+>
+> AI answers differ between runs, so the same question can give another result
+> today. A change of one or two is not a trend. We cannot promise that AI will
+> name you.
+
+- Always keep that note in the report, in the report's language.
+- First month → call it the baseline and give no change.
+- A tool is not available, or not all 10 were asked → write “not checked” or the
+  real total, never 0.
+- Keep these counts apart from Search Console figures; they are not traffic.
 
 ## Decision rules
 
@@ -59,7 +104,7 @@ making. Read first, propose second, change only with permission.
   changed.
 - Two causes fit the data → state both and the check that would separate them.
 - The site's look belongs to someone else → propose text and structure only.
-- Never promise a rank, date or traffic figure. Give a range only when it is
+- Never promise a rank, date or traffic figure, or that AI will name the client. Give a range only when it is
   computed, and show how.
 - No bought links, hidden text, copied pages, fake reviews or mass-made pages.
 - Search Console access is missing → give the technical checks, list what
@@ -76,7 +121,8 @@ client or owner must make.
 - **Inputs:** the site and market, read access to Search Console or an export of it, the
   dates in question, known site changes, and who approves edits.
 - **Tools:** Search Console or its export, an SEO data tool when the account has one, page
-  fetches and a browser, `plain-writing` for the report. Client files stay in the private
+  fetches and a browser, ChatGPT, Gemini and Google AI Mode by hand for the AI answer
+  check, `plain-writing` for the report. Client files stay in the private
   knowledge store (`clients/<client>/seo/`), never in this repository.
 - **Outputs:** a baseline, a diagnosis with evidence for and against, a fix list of at most
   five items, and a report ready for the client.
