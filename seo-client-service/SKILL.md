@@ -58,15 +58,15 @@ no paid tool.
    signed out or with memory off where the tool allows it, same language and
    location. Keep the first answer; do not ask again to get a better one.
 3. **Record every answer** in the client's private folder: date, tool, question,
-   whether the client is named, and which page is cited (any site, or none).
+   whether the client is named, and every page cited (any site, or none).
 4. **Report** the count per tool, the change since last month and one fix to
    make next. That fix counts toward the five in the fix list.
 
 Record, one row per question and tool (made-up data, then an empty row to copy):
 
-| Date | Tool | Question | Client named | Page cited |
+| Date | Tool | Question | Client named | Pages cited |
 | --- | --- | --- | --- | --- |
-| 2030-02-04 | ChatGPT | Q1: Which shop repairs coffee machines near me? | Yes | `example.com/repair` |
+| 2030-02-04 | ChatGPT | Q1: Which shop repairs coffee machines near me? | Yes | `example.com/repair`, `example.org/shops` |
 | 2030-02-04 | Gemini | Q1: Which shop repairs coffee machines near me? | No | none |
 | | | | | |
 
@@ -88,6 +88,8 @@ Report table (made-up data):
 - First month → call it the baseline and give no change.
 - A tool is not available, or not all 10 were asked → write “not checked” or the
   real total, never 0.
+- Work out the change only from questions the same tool answered in both months,
+  and say how many when it is fewer than 10. None match → “no comparison”.
 - Keep these counts apart from Search Console figures; they are not traffic.
 
 ## Decision rules
