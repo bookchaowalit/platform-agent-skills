@@ -52,22 +52,24 @@ Does AI name this client when a buyer asks? Do this by hand, once a month, with
 no paid tool.
 
 1. **Agree 10 questions** with the client that a real buyer would ask, without
-   the client's name in them. Keep the same wording every month. If a question
-   must change, say so and start a new baseline.
+   the client's name in them. A local question names the client's area, never
+   “near me”, which would test our own location. Keep the same wording every
+   month. If a question must change, say so and start a new baseline.
 2. **Ask each one** in ChatGPT, Gemini and Google AI Mode: a new chat each time,
    signed out or with memory off where the tool allows it, same language and
    location. Keep the first answer; do not ask again to get a better one.
 3. **Record every answer** in the client's private folder: date, tool, question,
    whether the client is named, and every page cited (any site, or none).
 4. **Report** the count per tool, the change since last month and one fix to
-   make next. That fix counts toward the five in the fix list.
+   make next. That fix counts toward the five in the fix list. No answers to
+   support a fix → give none, and say what could not be checked.
 
 Record, one row per question and tool (made-up data, then an empty row to copy):
 
 | Date | Tool | Question | Client named | Pages cited |
 | --- | --- | --- | --- | --- |
-| 2030-02-04 | ChatGPT | Q1: Which shop repairs coffee machines near me? | Yes | `example.com/repair`, `example.org/shops` |
-| 2030-02-04 | Gemini | Q1: Which shop repairs coffee machines near me? | No | none |
+| 2030-02-04 | ChatGPT | Q1: Which shop repairs coffee machines in Chiang Mai? | Yes | `example.com/repair`, `example.org/shops` |
+| 2030-02-04 | Gemini | Q1: Which shop repairs coffee machines in Chiang Mai? | No | none |
 | | | | | |
 
 Report table (made-up data):
