@@ -69,6 +69,7 @@ instructions have one source of truth and are not duplicated.
 - solution-architecture — SA architecture, ADRs, NFRs, API/data TRD, and runbooks
 - subagent-orchestration — Opus goal/task/subtask planning, Haiku/Opus routing, detailed delegation briefs, and review-fix loop
 - system-docpack — tiered per-system document packs and PDFs across the portfolio
+- taste-and-judgment — the quality standard of 32 domains in use: load the profile, research, options, critique, an independent judge, and the gate for delivery, launch or portfolio
 - unused-file-cleanup — read-only scan for unreferenced files, verification, and approved scoped removal
 - ux-review — phased UX audit and fix loop: product map, routes, authorization, persona flows, page-by-page and interaction-state review, copy, figures, scoring, live re-check
 - xr-engineering — VR/XR runtime choice (WebXR first), frame-time budgets, device matrix, interactions, locomotion and comfort, headset playtests
