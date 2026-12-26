@@ -251,7 +251,8 @@ def declares_workspaces(manifest: Path) -> bool:
     if not manifest.is_file():
         return False
     try:
-        data = json.loads(read(manifest).removeprefix("\ufeff"))
+        # Only the keys matter, and int() refuses very long numbers.
+        data = json.loads(read(manifest).removeprefix("\ufeff"), parse_int=str)
     except json.JSONDecodeError:
         return False
     return isinstance(data, dict) and "workspaces" in data

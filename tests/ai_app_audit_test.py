@@ -171,6 +171,11 @@ class QuickChecks(unittest.TestCase):
         app = {"package.json": manifest, "yarn.lock": "", "web/package.json": "{}"}
         self.assertEqual([f["file"] for f in run_files(app)], ["web/package.json"])
 
+    def test_long_number_in_a_manifest_does_not_stop_the_scan(self) -> None:
+        manifest = '{"workspaces": ["web"], "n": ' + "1" * 5000 + "}"
+        app = {"package.json": manifest, "yarn.lock": "", "web/package.json": "{}"}
+        self.assertEqual(run_files(app), [])
+
     @unittest.skipIf(
         not hasattr(os, "geteuid") or os.geteuid() == 0, "needs a user without root"
     )
