@@ -1,0 +1,4 @@
+interface:
+  display_name: "Verify Work"
+  short_description: "Prove a finished change really works"
+  default_prompt: "Use $verify-work to check that this change really works and show the evidence."
