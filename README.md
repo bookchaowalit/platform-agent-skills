@@ -39,6 +39,7 @@ instructions have one source of truth and are not duplicated.
 
 - ai-agent-workflows — reliable agent loops, approvals, evidence, and failure handling
 - ai-agents — safe AI tool and infrastructure operation
+- ai-app-audit — read-only review of apps built with AI tools: written permission, quick source checks, a hand checklist, and a Thai or English report with proof
 - ai-native-estimation — module decomposition, parallel AI workstreams, wait-aware delivery ranges, critical path, and calibration
 - ai-product-delivery — production delivery for AI products and features
 - book-dev-engineering-loop — one-task Book Dev execution with repository isolation and approval gates

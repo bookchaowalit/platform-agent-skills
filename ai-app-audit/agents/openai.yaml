@@ -1,0 +1,4 @@
+interface:
+  display_name: "AI App Audit"
+  short_description: "Read-only audit of apps built with AI tools"
+  default_prompt: "Use $ai-app-audit to review this AI-built app, with its owner's written permission, and list what to fix before launch with proof."
