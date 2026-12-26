@@ -20,6 +20,8 @@ Convert vague interest into a decision-ready offer without overpromising or doin
 
 ## Decision rules
 
+- Before a proposal goes to a client: have the result judged with `$taste-and-judgment` (gate `client-delivery`), by someone
+  other than its maker. Below the gate, fix the top gap or say so; never round a level up.
 - Vague request → ask the fewest questions that materially change scope, price, or feasibility.
 - No access to required data or systems → state the dependency and provide a discovery or setup phase.
 - No credible proof for a requested outcome → reduce the promise to an observable deliverable.

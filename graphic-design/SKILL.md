@@ -34,6 +34,8 @@ decoration. This skill holds the principles; the graphics engine
 
 ## Decision rules
 
+- Before a design is handed over: have the result judged with `$taste-and-judgment` (gate `client-delivery`), by someone
+  other than its maker. Below the gate, fix the top gap or say so; never round a level up.
 - Two things fighting to be first → shrink or remove one; never make both big.
 - Text unreadable on a photo → move the text, add a solid panel or fade, or
   pick another crop; never lower the contrast bar.
