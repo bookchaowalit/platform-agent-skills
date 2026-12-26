@@ -92,9 +92,9 @@ Finding = dict[str, str | int]
 Place = tuple[str, int]
 
 
-def files(root: Path) -> list[Path]:
+def files(root: Path, unlisted: list[OSError]) -> list[Path]:
     found = []
-    for folder, names, entries in os.walk(root):
+    for folder, names, entries in os.walk(root, onerror=unlisted.append):
         names[:] = sorted(n for n in names if n not in SKIP)
         paths = [Path(folder, entry) for entry in sorted(entries)]
         found += [path for path in paths if not path.is_symlink()]
@@ -246,6 +246,17 @@ def check_names(path: Path, name: str, env_file: bool) -> list[Finding]:
     return findings
 
 
+def declares_workspaces(manifest: Path) -> bool:
+    """Only the top-level field counts: a script or package may have the same name."""
+    if not manifest.is_file():
+        return False
+    try:
+        data = json.loads(read(manifest).removeprefix("\ufeff"))
+    except json.JSONDecodeError:
+        return False
+    return isinstance(data, dict) and "workspaces" in data
+
+
 def has_lockfile(folder: Path, root: Path) -> bool:
     """A lockfile beside the package, or at the top of a workspace that holds it."""
     if any((folder / name).is_file() for name in LOCKFILES):
@@ -253,9 +264,8 @@ def has_lockfile(folder: Path, root: Path) -> bool:
     for parent in folder.parents:
         if not parent.is_relative_to(root):
             break
-        manifest = parent / "package.json"
-        workspace = (parent / "pnpm-workspace.yaml").is_file() or (
-            manifest.is_file() and '"workspaces"' in read(manifest)
+        workspace = (parent / "pnpm-workspace.yaml").is_file() or declares_workspaces(
+            parent / "package.json"
         )
         if workspace and any((parent / name).is_file() for name in LOCKFILES):
             return True
@@ -264,7 +274,13 @@ def has_lockfile(folder: Path, root: Path) -> bool:
 
 def check(root: Path) -> list[Finding]:
     findings, paths = [], []
-    for path in files(root):
+    unlisted: list[OSError] = []
+    found = files(root, unlisted)
+    for error in unlisted:
+        name = Path(error.filename).relative_to(root).as_posix()
+        detail = "folder cannot be listed, so nothing in it was checked"
+        findings.append(finding("not-read", (name, 1), detail))
+    for path in found:
         name = path.relative_to(root).as_posix()
         suffix = path.suffix.lower()
         env_file = path.name == ".env" or path.name.startswith(".env.")

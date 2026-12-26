@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -164,6 +165,26 @@ class QuickChecks(unittest.TestCase):
         self.assertEqual([f["file"] for f in run_files(app)], ["web/package.json"])
         app["package.json"] = '{"workspaces": ["web"]}'
         self.assertEqual(run_files(app), [])
+
+    def test_script_named_workspaces_is_not_a_workspace(self) -> None:
+        manifest = '{"scripts": {"workspaces": "x"}}'
+        app = {"package.json": manifest, "yarn.lock": "", "web/package.json": "{}"}
+        self.assertEqual([f["file"] for f in run_files(app)], ["web/package.json"])
+
+    @unittest.skipIf(
+        not hasattr(os, "geteuid") or os.geteuid() == 0, "needs a user without root"
+    )
+    def test_folder_that_cannot_be_listed_is_named_as_not_read(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            locked = Path(tmp, "locked")
+            locked.mkdir(mode=0)
+            try:
+                found = run(Path(tmp))
+            finally:
+                locked.chmod(0o700)
+        self.assertEqual(
+            [(f["check"], f["file"]) for f in found], [("not-read", "locked")]
+        )
 
     def test_large_file_is_named_as_not_read(self) -> None:
         self.assertEqual(checks({"dump.sql": " " * 2_000_001}), ["not-read"])
