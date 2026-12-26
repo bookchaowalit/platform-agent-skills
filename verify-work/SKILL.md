@@ -24,7 +24,8 @@ once as its user would, look at the result, and say what was seen.
    proves nothing.
 5. **Fix and repeat** from step 2 when something is wrong. After any edit, earlier
    evidence for that part is void. After three rounds on the same failure, stop and
-   report what was tried.
+   report what was tried. When asked only to check, change nothing: finish the other
+   checks and report what is wrong.
 6. **Report** in the form under Handoff.
 
 ## How to use the real thing
@@ -63,6 +64,7 @@ once as its user would, look at the result, and say what was seen.
 ```
 Result: works | works except … | does not work
 - <check> — <what was run> → <what was seen>
+Wrong: <what> — <how to see it again> — <real case or made up>
 Not verified: <what> — <why> — <how to check>
 ```
 
