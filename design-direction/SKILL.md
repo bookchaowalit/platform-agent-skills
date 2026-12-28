@@ -29,7 +29,7 @@ with a reason, or write a new language for one brand.
 4. **Look at real work.** Open three or more: two that do the same job, one from another
    field. Write the principle that makes each work and one fault. Never copy a layout,
    character, picture or wording.
-5. **Settle the UX before the look.** First screen per role, the main flow, the patterns
+5. **Settle the UX before the look.** First screen per role (`first_screens`), the main flow, the patterns
    used, and the empty, loading, error and long-content states. Changing colour, font or
    corners is not a different experience.
 6. **Write two or three directions.** Each is one idea with its language, layout, type,
@@ -39,8 +39,9 @@ with a reason, or write a new language for one brand.
    matching a sibling is allowed).
 7. **Choose.** Show the same real screen in each direction (a sketch, a comp or a quick page).
    Pick against the job, the brand and the cost to maintain. Record why, and why the others lost.
-8. **Check the brief.** `python3 scripts/direction.py check brief.yaml`. It fails directions
-   that are recolours of each other and a choice that repeats a sibling work.
+8. **Check the brief.** `python3 scripts/direction.py check brief.yaml`. It catches
+   gaps, directions written as recolours of each other and a choice that repeats a sibling
+   work. It reads words, not pictures: confirm the difference on the comps from step 7.
 9. **Hand over.** The brief goes to the maker (the table below). When it is built, compare the
    real page with the brief, then have someone who did not make it judge it.
 

@@ -3,6 +3,9 @@ work: "Tide Room - booking for a small ceramics studio"
 scope: new # new | redesign | extend (extend also needs `stays`)
 domain: creative
 roles: [first-time-visitor, operator]
+first_screens: # one line per role: what it answers and the main action
+  first-time-visitor: "which days have a free wheel; pick a session"
+  operator: "today's sessions, who is late or unpaid; check a guest in"
 job: "Book a wheel session on a phone; staff see today's seats at a glance"
 patterns: [gallery, guided-choice, exception-first]
 brand:

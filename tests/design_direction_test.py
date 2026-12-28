@@ -144,6 +144,10 @@ class Check(unittest.TestCase):
         self.assertEqual(direction.norm("1,000px"), direction.norm("1000px"))
         same = direction.same_page("https://Example.com/A/")
         self.assertEqual(same, direction.same_page("https://example.com/A"))
+        upper, lower = (
+            direction.same_page(f"https://a.co?sku={x}") for x in ("ABC", "abc")
+        )
+        self.assertNotEqual(upper, lower)
         text = {"principle": "y", "fault": "z"}
         urls = (
             "https://example.com/A",
@@ -162,6 +166,11 @@ class Check(unittest.TestCase):
         yes = dict.fromkeys(self.brief["rejected"], True)
         self.assertIn("was not chosen", self.problems(rejected=yes))
         self.assertIn("say what stays", self.problems(scope="extend", stays=True))
+
+    def test_every_role_needs_its_first_screen(self):
+        found = self.problems(roles=["operator", "learner"])
+        self.assertIn("say what learner sees", found)
+        self.assertNotIn("say what operator sees", found)
 
     def test_malformed_entry_is_not_dropped(self):
         extra = [*self.brief["directions"], "a fourth one"]

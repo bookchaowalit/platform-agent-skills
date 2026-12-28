@@ -18,6 +18,7 @@ import sys
 import unicodedata
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -57,11 +58,10 @@ def norm(value: Any) -> str:
 
 def same_page(url: Any) -> str:
     """The url without what cannot matter: scheme and host case, and a closing slash."""
-    head, mark, rest = str(url).strip().partition("://")
-    host, slash, path = (rest if mark else head).partition("/")
-    return f"{head.lower() if mark else ''}{mark}{host.lower()}{slash}{path}".rstrip(
-        "/"
-    )
+    parts = urlsplit(str(url).strip())
+    return parts._replace(
+        netloc=parts.netloc.lower(), path=parts.path.rstrip("/")
+    ).geturl()
 
 
 def is_text(value: Any) -> bool:
@@ -170,6 +170,14 @@ def check(brief: Any) -> list[str]:
             isinstance(items, list) and items and all(is_text(item) for item in items)
         ):
             errors.append(f"missing: {key} (a list of names)")
+    screens = brief.get("first_screens")
+    screens = screens if isinstance(screens, dict) else {}
+    roles = brief.get("roles")
+    errors += [
+        f"first_screens: say what {role} sees and does first"
+        for role in (roles if isinstance(roles, list) else [])
+        if is_text(role) and not is_text(screens.get(role))
+    ]
     scope = brief.get("scope", "new")
     if scope not in SCOPES:
         errors.append(f"scope must be one of {', '.join(SCOPES)}")
