@@ -139,6 +139,17 @@ class Check(unittest.TestCase):
             direction.norm("side-bar, close ups"), direction.norm("sidebar closeups")
         )
 
+    def test_number_ranges_and_url_case_are_differences(self):
+        self.assertNotEqual(direction.norm("1-2 cards"), direction.norm("12 cards"))
+        text = {"principle": "y", "fault": "z"}
+        urls = (
+            "https://example.com/A",
+            "https://example.com/a",
+            "https://example.com/b",
+        )
+        refs = [{**text, "name": f"work {i}", "url": url} for i, url in enumerate(urls)]
+        self.assertEqual(self.problems(references=refs), "")
+
     def test_sibling_must_be_described_to_be_compared(self):
         twin = {k: v for k, v in self.brief["directions"][0].items() if k != "imagery"}
         self.assertIn("fill in all of", self.problems(siblings=[twin]))

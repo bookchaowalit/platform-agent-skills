@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import re
 import sys
 import unicodedata
 from pathlib import Path
@@ -42,11 +43,13 @@ def load(name: str) -> dict[str, Any]:
 
 
 def norm(value: Any) -> str:
-    """Letters, marks and digits only: a full stop, a hyphen or a space is not a difference."""
+    """Letters, marks and digits: a full stop, a hyphen or a space is not a difference.
+
+    Between two digits it is one: "1-2 cards" is not "12 cards".
+    """
+    text = re.sub(r"(?<=\d)\W+(?=\d)", "|", str(value or "").lower())
     # by category, since a word pattern would drop Thai vowel and tone marks
-    return "".join(
-        c for c in str(value or "").lower() if unicodedata.category(c)[0] in "LMN"
-    )
+    return "".join(c for c in text if c == "|" or unicodedata.category(c)[0] in "LMN")
 
 
 def is_text(value: Any) -> bool:
@@ -106,11 +109,7 @@ def _check_references(references: list[dict[str, Any]]) -> list[str]:
     names = [norm(ref.get("name")) for ref in references]
     if not all(names) or len(set(names)) != len(names):
         errors.append("each reference needs its own name")
-    urls = [
-        str(ref["url"]).strip().rstrip("/").lower()
-        for ref in references
-        if ref.get("url")
-    ]
+    urls = [str(ref["url"]).strip().rstrip("/") for ref in references if ref.get("url")]
     if len(set(urls)) != len(urls):
         errors.append("two references share a url")
     return errors
