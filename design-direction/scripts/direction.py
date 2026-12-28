@@ -47,9 +47,21 @@ def norm(value: Any) -> str:
 
     Between two digits it is one: "1-2 cards" is not "12 cards".
     """
-    text = re.sub(r"(?<=\d)\W+(?=\d)", "|", str(value or "").lower())
+    text = re.sub(
+        r"(?<=\d),(?=\d{3}(?!\d))", "", str(value or "").lower()
+    )  # 1,000 is 1000
+    text = re.sub(r"(?<=\d)\W+(?=\d)", "|", text)
     # by category, since a word pattern would drop Thai vowel and tone marks
     return "".join(c for c in text if c == "|" or unicodedata.category(c)[0] in "LMN")
+
+
+def same_page(url: Any) -> str:
+    """The url without what cannot matter: scheme and host case, and a closing slash."""
+    head, mark, rest = str(url).strip().partition("://")
+    host, slash, path = (rest if mark else head).partition("/")
+    return f"{head.lower() if mark else ''}{mark}{host.lower()}{slash}{path}".rstrip(
+        "/"
+    )
 
 
 def is_text(value: Any) -> bool:
@@ -109,7 +121,7 @@ def _check_references(references: list[dict[str, Any]]) -> list[str]:
     names = [norm(ref.get("name")) for ref in references]
     if not all(names) or len(set(names)) != len(names):
         errors.append("each reference needs its own name")
-    urls = [str(ref["url"]).strip().rstrip("/") for ref in references if ref.get("url")]
+    urls = [same_page(ref["url"]) for ref in references if ref.get("url")]
     if len(set(urls)) != len(urls):
         errors.append("two references share a url")
     return errors

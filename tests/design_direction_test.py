@@ -141,6 +141,9 @@ class Check(unittest.TestCase):
 
     def test_number_ranges_and_url_case_are_differences(self):
         self.assertNotEqual(direction.norm("1-2 cards"), direction.norm("12 cards"))
+        self.assertEqual(direction.norm("1,000px"), direction.norm("1000px"))
+        same = direction.same_page("https://Example.com/A/")
+        self.assertEqual(same, direction.same_page("https://example.com/A"))
         text = {"principle": "y", "fault": "z"}
         urls = (
             "https://example.com/A",
