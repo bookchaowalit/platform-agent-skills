@@ -131,6 +131,24 @@ class Check(unittest.TestCase):
         same = [{"name": "x", "principle": "y", "fault": "z"}] * 3
         self.assertIn("its own name", self.problems(references=same))
 
+        linked = [{**same[0], "name": n, "url": "https://example.com/"} for n in "abc"]
+        self.assertIn("share a url", self.problems(references=linked))
+
+    def test_hyphens_are_not_differences(self):
+        self.assertEqual(
+            direction.norm("side-bar, close ups"), direction.norm("sidebar closeups")
+        )
+
+    def test_sibling_must_be_described_to_be_compared(self):
+        twin = {k: v for k, v in self.brief["directions"][0].items() if k != "imagery"}
+        self.assertIn("fill in all of", self.problems(siblings=[twin]))
+
+    def test_explanations_must_be_text(self):
+        self.assertIn("missing: why", self.problems(why="  "))
+        yes = dict.fromkeys(self.brief["rejected"], True)
+        self.assertIn("was not chosen", self.problems(rejected=yes))
+        self.assertIn("say what stays", self.problems(scope="extend", stays=True))
+
     def test_malformed_entry_is_not_dropped(self):
         extra = [*self.brief["directions"], "a fourth one"]
         self.assertIn("every entry must be a mapping", self.problems(directions=extra))

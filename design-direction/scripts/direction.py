@@ -25,7 +25,8 @@ AXES = ("language", "layout", "type", "colour", "imagery", "motion", "density")
 STRUCTURE = ("layout", "imagery")  # the same in both means a recolour
 MIN_DIFFERENT = 3
 SCOPES = ("new", "redesign", "extend")
-NEEDED = ("work", "domain", "roles", "job", "patterns", "states", "chosen", "why")
+NEEDED = ("work", "domain", "job", "states", "chosen", "why")
+NEEDED_LISTS = ("roles", "patterns")
 KINDS = ("languages", "domains", "roles", "patterns")
 QUESTIONS = (
     "What must the first screen answer for this person?",
@@ -41,11 +42,10 @@ def load(name: str) -> dict[str, Any]:
 
 
 def norm(value: Any) -> str:
-    """Lower-case words only: a full stop or a dash is not a difference."""
-    text = str(value or "").lower()
+    """Letters, marks and digits only: a full stop, a hyphen or a space is not a difference."""
     # by category, since a word pattern would drop Thai vowel and tone marks
-    return " ".join(
-        "".join(" " if unicodedata.category(c)[0] in "PS" else c for c in text).split()
+    return "".join(
+        c for c in str(value or "").lower() if unicodedata.category(c)[0] in "LMN"
     )
 
 
@@ -106,6 +106,13 @@ def _check_references(references: list[dict[str, Any]]) -> list[str]:
     names = [norm(ref.get("name")) for ref in references]
     if not all(names) or len(set(names)) != len(names):
         errors.append("each reference needs its own name")
+    urls = [
+        str(ref["url"]).strip().rstrip("/").lower()
+        for ref in references
+        if ref.get("url")
+    ]
+    if len(set(urls)) != len(urls):
+        errors.append("two references share a url")
     return errors
 
 
@@ -119,7 +126,9 @@ def _check_choice(
         return [f"chosen {brief['chosen']!r} is not one of the directions"]
     raw = brief.get("rejected")
     rejected = (
-        {norm(k) for k, v in raw.items() if v} if isinstance(raw, dict) else set()
+        {norm(k) for k, v in raw.items() if is_text(v)}
+        if isinstance(raw, dict)
+        else set()
     )
     errors = [
         f"say why {d.get('name')!r} was not chosen"
@@ -127,6 +136,11 @@ def _check_choice(
         if d is not chosen and norm(d.get("name")) not in rejected
     ]
     if scope != "extend":
+        errors += [
+            f"sibling {sibling.get('name')!r}: fill in all of {', '.join(AXES)} to compare it"
+            for sibling in _dicts(brief.get("siblings"))
+            if not all(is_text(sibling.get(axis)) for axis in AXES)
+        ]
         errors += [
             f"the choice repeats the sibling {sibling.get('name')!r}"
             for sibling in _dicts(brief.get("siblings"))
@@ -138,7 +152,13 @@ def _check_choice(
 def check(brief: Any) -> list[str]:
     if not isinstance(brief, dict):
         return ["the brief is not a mapping"]
-    errors = [f"missing: {key}" for key in NEEDED if not brief.get(key)]
+    errors = [f"missing: {key}" for key in NEEDED if not is_text(brief.get(key))]
+    for key in NEEDED_LISTS:
+        items = brief.get(key)
+        if not (
+            isinstance(items, list) and items and all(is_text(item) for item in items)
+        ):
+            errors.append(f"missing: {key} (a list of names)")
     scope = brief.get("scope", "new")
     if scope not in SCOPES:
         errors.append(f"scope must be one of {', '.join(SCOPES)}")
@@ -149,11 +169,11 @@ def check(brief: Any) -> list[str]:
     directions = _dicts(brief.get("directions"))
     errors += _check_directions(directions, scope)
     if scope == "extend":
-        if not brief.get("stays"):
+        if not is_text(brief.get("stays")):
             errors.append("scope extend: say what stays (stays)")
     else:
         errors += _check_references(_dicts(brief.get("references")))
-    if brief.get("chosen"):
+    if is_text(brief.get("chosen")):
         errors += _check_choice(brief, directions, scope)
     return errors
 
