@@ -31,6 +31,7 @@ jobs:
         python tests/plain_writing_export_test.py
         python tests/vendor_preview_bind_test.py
         python tests/mcp_auth_header_test.py
+        python tests/design_direction_test.py
 
   security:
     uses: bookchaowalit/platform-ci-workflows/.github/workflows/security.yml@fed89ab002af9e6ae3d4772f4c34c6c4c6d96c21 # v1.8.3

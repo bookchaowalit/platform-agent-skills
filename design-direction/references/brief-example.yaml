@@ -1,0 +1,31 @@
+# A made-up product. Copy this file as the form for a real brief.
+work: "Tide Room - booking for a small ceramics studio"
+scope: new # new | redesign | extend (extend also needs `stays`)
+domain: creative
+roles: [first-time-visitor, operator]
+first_screens: # one line per role: what it answers and the main action
+  first-time-visitor: "which days have a free wheel; pick a session"
+  operator: "today's sessions, who is late or unpaid; check a guest in"
+job: "Book a wheel session on a phone; staff see today's seats at a glance"
+patterns: [gallery, guided-choice, exception-first]
+brand:
+  words: [salt, patient, handmade]
+  keep: "existing round stamp logo"
+  never: "stock photos, countdowns"
+flow: "pick a day > pick a seat > name and phone > pay > ticket in LINE"
+states: "loading on a slow phone, full class, no class today, payment failed, very long Thai names"
+references: # real ones carry a url that was opened
+  - {name: "a potter's own exhibition page", principle: "one object fills the view, facts sit under it", fault: "no price"}
+  - {name: "a cinema booking flow", principle: "date first, then seats", fault: "the timer creates stress"}
+  - {name: "a tide table", principle: "time as a line you can read at once", fault: "small figures"}
+siblings:
+  - {name: "our bakery site", language: retro, layout: "menu board", type: "slab display", colour: "cream and red", imagery: "drawn loaves", motion: "none", density: medium}
+directions:
+  - {name: "Tide line", idea: "the day is one horizontal tide; sessions sit on it", language: wabi-sabi, layout: "one time line across the screen, details below", type: "soft serif titles, plain Thai text", colour: "clay, salt, deep sea", imagery: "real pots in window light", motion: "line fills as seats are taken", density: low, gives_up: "showing many classes at once"}
+  - {name: "Studio wall", idea: "the shelf of finished pieces is the menu", language: editorial, layout: "uneven photo wall, each piece opens its class", type: "one grotesque, large captions", colour: "white with glaze colours from photos", imagery: "catalogue photos on plain ground", motion: "none", density: medium, gives_up: "speed for people who know the date"}
+  - {name: "Work card", idea: "the studio's paper job card, filled in by you", language: document, layout: "one card with numbered blanks", type: "form face and handwriting for answers", colour: "manila, blue ink", imagery: "stamps cut from our logo", motion: "stamp on confirm", density: medium, gives_up: "atmosphere before booking"}
+chosen: "Tide line"
+why: "Most visitors ask which day is free; the line answers that first and staff read the same line"
+rejected:
+  "Studio wall": "needs forty good photos we do not have"
+  "Work card": "charming once, slow for repeat visitors"

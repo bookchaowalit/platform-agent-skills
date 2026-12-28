@@ -47,6 +47,7 @@ instructions have one source of truth and are not duplicated.
 - content-distribution — evidence-backed content planning and measurement
 - customer-onboarding-and-support — first useful result for new customers, support tickets with priority and due times, reply drafts, and repeat-problem reviews
 - data-engineering — governed lake-first data products, contracts, quality, lineage, and replay
+- design-direction — two or three different design directions chosen by business, role and brand: visual languages, UX patterns, showcase rules, and a check that they are not recolours
 - finance-and-legal — quotes, contract intake, invoices, payment reconciliation, compliance deadlines, and renewal or close, with the owner approving anything sent or paid
 - flow-video — walkthrough videos per role and use case (role tours with a role × page map, captioned use-case recordings, read-only by default, gallery)
 - game-engineering — game engineer and game developer: engine choice, frame/memory budgets, asset and build pipelines, ports, gameplay slices, and playtests
