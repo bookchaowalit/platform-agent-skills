@@ -1,0 +1,36 @@
+# What a domain and a role need. Starting points; the real user overrules them.
+# languages: often fit. `direction.py suggest` also prints one from outside this list on purpose.
+domains:
+  erp: {first: "what needs doing now, for this role", protect: "correct data, right order of steps, permissions", patterns: [work-queue, approval, list-detail, bulk-edit, exception-first], avoid: "one home page for every role; charts before tasks", languages: [functional, platform-native, document, swiss]}
+  accounting: {first: "what does not balance or is due", protect: "traceability, no silent change, closed periods", patterns: [exception-first, audit-trail, list-detail, bulk-edit, approval], avoid: "rounded figures without the exact one; colour as the only sign", languages: [document, functional, swiss, minimal]}
+  logistics: {first: "the next pick, drop or count", protect: "right item, right place, bad signal", patterns: [scan-act, work-queue, board, timeline, exception-first], avoid: "small targets; typing on the move", languages: [functional, platform-native, instrument]}
+  trading: {first: "position, risk and what is moving", protect: "speed, stale data, wrong-button orders", patterns: [watchlist, dashboard, compare, approval, timeline], avoid: "celebration on trades; hidden loss", languages: [instrument, functional, data-story, swiss]}
+  ecommerce: {first: "what it is, price, and how to get it", protect: "finding, comparing, total cost before paying", patterns: [facets, compare, guided-choice, gallery, try-it], avoid: "fees at the last step; pop-ups over the buy button", languages: [editorial, minimal, character, retro, neo-brutalist]}
+  healthcare: {first: "the next safe step", protect: "understanding, privacy, urgent cases", patterns: [one-question, timeline, wizard, audit-trail, approval], avoid: "jokes, alarm colours for normal results, jargon", languages: [minimal, platform-native, document, handmade]}
+  education: {first: "what I learn now and how far I am", protect: "understanding, motivation, room to fail", patterns: [playground, one-question, timeline, try-it, guided-choice], avoid: "points for clicking; walls of text", languages: [character, bauhaus, editorial, tactile, data-story]}
+  creative: {first: "the work itself", protect: "freedom, undo, the maker's name", patterns: [canvas, gallery, playground, story-scroll, case-study], avoid: "chrome louder than the work", languages: [experimental, cinematic, editorial, kinetic-type, wabi-sabi]}
+  community: {first: "who is here and what is happening", protect: "identity, safety, belonging", patterns: [feed, timeline, gallery, chat, guided-choice], avoid: "an empty room on day one; endless feed", languages: [handmade, character, memphis, y2k, platform-native]}
+  ai-workspace: {first: "what runs, what waits for me", protect: "transparency, control, cost, evidence", patterns: [agent-console, timeline, approval, exception-first, chat], avoid: "glowing decoration; claiming done without proof", languages: [instrument, functional, document, minimal]}
+  luxury: {first: "one object and its feeling", protect: "story, material truth, service", patterns: [story-scroll, gallery, guided-choice, chat], avoid: "countdowns, badges, crowded grids", languages: [luxury, editorial, cinematic, wabi-sabi]}
+  food-drink: {first: "taste, price, where and when", protect: "appetite, allergens, ordering on a phone", patterns: [gallery, guided-choice, story-scroll, facets, try-it], avoid: "stock photos of another dish; menu as a picture only", languages: [wabi-sabi, retro, editorial, handmade, character]}
+  portfolio: {first: "who this is and the best real work", protect: "proof, honest status, a way to contact", patterns: [case-study, showcase-frame, gallery, try-it, before-after], avoid: "work without pictures; a hundred equal cards; skill bars", languages: [editorial, swiss, kinetic-type, handmade, experimental]}
+  services: {first: "which problem, price range, next step", protect: "trust, scope, reply time", patterns: [try-it, case-study, before-after, guided-choice, compare], avoid: "logos of tools shown as partners; every service at once", languages: [swiss, bauhaus, kinetic-type, character, data-story]}
+  saas-marketing: {first: "the product doing the job", protect: "clarity, price, real screens", patterns: [try-it, showcase-frame, compare, before-after, story-scroll], avoid: "feature icon rows; invented numbers", languages: [minimal, neo-brutalist, data-story, character, bauhaus]}
+  public-service: {first: "can I do it here and what do I need", protect: "everyone can finish, plain words, records", patterns: [one-question, wizard, timeline, exception-first], avoid: "organisation chart as menu", languages: [document, platform-native, minimal, functional]}
+  developer-tools: {first: "run it now", protect: "speed, copy and paste, exact errors", patterns: [playground, try-it, list-detail, dashboard], avoid: "marketing before the example", languages: [instrument, functional, neo-brutalist, minimal, tactile]}
+  games: {first: "the feeling of play and one start button", protect: "readable action, controls, session length", patterns: [try-it, gallery, feed, story-scroll], avoid: "menus styled apart from the world", languages: [cinematic, character, tactile, retro, experimental]}
+roles:
+  executive: {sees: "few figures against plan, what changed, what to decide", density: low, device: "phone and meeting screen"}
+  accountant: {sees: "exact figures, source documents, exceptions, period state", density: high, device: "desk, keyboard, two windows"}
+  warehouse: {sees: "next pick or count, place, amount", density: low, device: "one hand, scanner, bad signal"}
+  salesperson: {sees: "who to contact next, last talk, price and stock", density: medium, device: "phone between visits"}
+  operator: {sees: "queue, exceptions, handover notes", density: high, device: "desk all day"}
+  approver: {sees: "what changes, risk, limit, one decision", density: low, device: "phone, interrupted"}
+  administrator: {sees: "who can do what, settings with their effect", density: medium, device: "desk, rare visits"}
+  buyer: {sees: "is it right for me, total price, delivery, returns", density: low, device: "phone, distracted"}
+  first-time-visitor: {sees: "what this is, for whom, one next step", density: low, device: "phone from a link in a post"}
+  patient: {sees: "what to do next, in plain words, and whom to call", density: low, device: "phone, worried, any age"}
+  learner: {sees: "one idea, one try, feedback", density: low, device: "phone in short sessions"}
+  creator: {sees: "the work large, tools near the hand", density: medium, device: "desk or tablet"}
+  developer: {sees: "example, reference, exact error", density: high, device: "desk, keyboard"}
+  hiring-manager: {sees: "best proof first, role, dates, how to reach", density: medium, device: "desk, one minute"}
