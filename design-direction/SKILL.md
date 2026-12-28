@@ -32,10 +32,11 @@ with a reason, or write a new language for one brand.
 5. **Settle the UX before the look.** First screen per role, the main flow, the patterns
    used, and the empty, loading, error and long-content states. Changing colour, font or
    corners is not a different experience.
-6. **Write two or three directions.** Each is one idea with its layout, type, colour,
-   imagery, motion and density, and what it gives up. They must differ in structure or
-   imagery, not only in colour. Small change inside a settled brand: one direction is
-   enough; set `scope: extend` and say what stays.
+6. **Write two or three directions.** Each is one idea with its language, layout, type,
+   colour, imagery, motion and density, and what it gives up. Every pair must differ in at
+   least three of these seven, layout or imagery among them. Small change inside a settled brand: one direction is
+   enough; set `scope: extend` and say what stays (references are then optional, and
+   matching a sibling is allowed).
 7. **Choose.** Show the same real screen in each direction (a sketch, a comp or a quick page).
    Pick against the job, the brand and the cost to maintain. Record why, and why the others lost.
 8. **Check the brief.** `python3 scripts/direction.py check brief.yaml`. It fails directions

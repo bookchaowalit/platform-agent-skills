@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import sys
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -40,7 +41,16 @@ def load(name: str) -> dict[str, Any]:
 
 
 def norm(value: Any) -> str:
-    return " ".join(str(value or "").lower().split())
+    """Lower-case words only: a full stop or a dash is not a difference."""
+    text = str(value or "").lower()
+    # by category, since a word pattern would drop Thai vowel and tone marks
+    return " ".join(
+        "".join(" " if unicodedata.category(c)[0] in "PS" else c for c in text).split()
+    )
+
+
+def is_text(value: Any) -> bool:
+    return isinstance(value, str) and bool(norm(value))
 
 
 def differing(a: dict[str, Any], b: dict[str, Any]) -> list[str]:
@@ -70,9 +80,7 @@ def _check_directions(directions: list[dict[str, Any]], scope: str) -> list[str]
     if len(set(names)) != len(names):
         errors.append("two directions share a name")
     for d in directions:
-        gaps = [
-            k for k in ("name", "idea", "gives_up", *AXES) if d.get(k) in (None, "")
-        ]
+        gaps = [k for k in ("name", "idea", "gives_up", *AXES) if not is_text(d.get(k))]
         if gaps:
             errors.append(f"direction {d.get('name')!r}: missing {', '.join(gaps)}")
     for i, a in enumerate(directions):
@@ -93,8 +101,11 @@ def _check_references(references: list[dict[str, Any]]) -> list[str]:
     errors += [
         f"reference {ref.get('name')!r}: write its principle and its fault"
         for ref in references
-        if not (ref.get("principle") and ref.get("fault"))
+        if not (is_text(ref.get("principle")) and is_text(ref.get("fault")))
     ]
+    names = [norm(ref.get("name")) for ref in references]
+    if not all(names) or len(set(names)) != len(names):
+        errors.append("each reference needs its own name")
     return errors
 
 
@@ -131,6 +142,10 @@ def check(brief: Any) -> list[str]:
     scope = brief.get("scope", "new")
     if scope not in SCOPES:
         errors.append(f"scope must be one of {', '.join(SCOPES)}")
+    for key in ("directions", "references", "siblings"):
+        value = brief.get(key) or []
+        if not isinstance(value, list) or len(_dicts(value)) != len(value):
+            errors.append(f"{key}: every entry must be a mapping in a list")
     directions = _dicts(brief.get("directions"))
     errors += _check_directions(directions, scope)
     if scope == "extend":

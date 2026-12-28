@@ -111,6 +111,30 @@ class Check(unittest.TestCase):
         weak = [{"name": "x", "principle": "y"}] * 3
         self.assertIn("its fault", self.problems(references=weak))
 
+    def test_empty_values_and_punctuation_are_not_differences(self):
+        first = self.brief["directions"][0]
+        empty = {**first, "name": "New", "layout": [], "imagery": {}, "colour": False}
+        self.assertIn(
+            "missing layout, colour, imagery", self.problems(directions=[first, empty])
+        )
+        dotted = {
+            **first,
+            "name": "New",
+            "layout": first["layout"] + ".",
+            "colour": "blue",
+        }
+        dotted["type"] = "slab"
+        self.assertIn("two coats", self.problems(directions=[first, dotted]))
+        self.assertNotEqual(direction.norm("ก่า"), direction.norm("กา"))
+
+    def test_same_reference_three_times_is_one(self):
+        same = [{"name": "x", "principle": "y", "fault": "z"}] * 3
+        self.assertIn("its own name", self.problems(references=same))
+
+    def test_malformed_entry_is_not_dropped(self):
+        extra = [*self.brief["directions"], "a fourth one"]
+        self.assertIn("every entry must be a mapping", self.problems(directions=extra))
+
     def test_extend_needs_one_direction_and_what_stays(self):
         one = {
             "scope": "extend",
