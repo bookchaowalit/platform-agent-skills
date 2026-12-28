@@ -12,7 +12,8 @@ brand:
   words: [salt, patient, handmade]
   keep: "existing round stamp logo"
   never: "stock photos, countdowns"
-states: "full class, no class today, payment failed, very long Thai names"
+flow: "pick a day > pick a seat > name and phone > pay > ticket in LINE"
+states: "loading on a slow phone, full class, no class today, payment failed, very long Thai names"
 references: # real ones carry a url that was opened
   - {name: "a potter's own exhibition page", principle: "one object fills the view, facts sit under it", fault: "no price"}
   - {name: "a cinema booking flow", principle: "date first, then seats", fault: "the timer creates stress"}

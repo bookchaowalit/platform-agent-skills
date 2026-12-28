@@ -167,6 +167,13 @@ class Check(unittest.TestCase):
         self.assertIn("was not chosen", self.problems(rejected=yes))
         self.assertIn("say what stays", self.problems(scope="extend", stays=True))
 
+    def test_a_direction_is_not_both_chosen_and_rejected(self):
+        both = {**self.brief["rejected"], self.brief["chosen"]: "too slow"}
+        self.assertIn("both chosen and rejected", self.problems(rejected=both))
+
+    def test_accents_typed_two_ways_are_one_name(self):
+        self.assertEqual(direction.norm("Caf\u00e9"), direction.norm("Cafe\u0301"))
+
     def test_every_role_needs_its_first_screen(self):
         found = self.problems(roles=["operator", "learner"])
         self.assertIn("say what learner sees", found)

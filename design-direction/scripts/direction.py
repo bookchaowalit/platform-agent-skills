@@ -27,7 +27,7 @@ AXES = ("language", "layout", "type", "colour", "imagery", "motion", "density")
 STRUCTURE = ("layout", "imagery")  # the same in both means a recolour
 MIN_DIFFERENT = 3
 SCOPES = ("new", "redesign", "extend")
-NEEDED = ("work", "domain", "job", "states", "chosen", "why")
+NEEDED = ("work", "domain", "job", "flow", "states", "chosen", "why")
 NEEDED_LISTS = ("roles", "patterns")
 KINDS = ("languages", "domains", "roles", "patterns")
 QUESTIONS = (
@@ -49,7 +49,9 @@ def norm(value: Any) -> str:
     Between two digits it is one: "1-2 cards" is not "12 cards".
     """
     text = re.sub(
-        r"(?<=\d),(?=\d{3}(?!\d))", "", str(value or "").lower()
+        r"(?<=\d),(?=\d{3}(?!\d))",
+        "",
+        unicodedata.normalize("NFC", str(value or "").lower()),
     )  # 1,000 is 1000
     text = re.sub(r"(?<=\d)\W+(?=\d)", "|", text)
     # by category, since a word pattern would drop Thai vowel and tone marks
@@ -146,6 +148,8 @@ def _check_choice(
         for d in directions
         if d is not chosen and norm(d.get("name")) not in rejected
     ]
+    if norm(chosen.get("name")) in rejected:
+        errors.append(f"{brief['chosen']!r} is both chosen and rejected")
     if scope != "extend":
         errors += [
             f"sibling {sibling.get('name')!r}: fill in all of {', '.join(AXES)} to compare it"

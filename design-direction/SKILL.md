@@ -29,7 +29,7 @@ with a reason, or write a new language for one brand.
 4. **Look at real work.** Open three or more: two that do the same job, one from another
    field. Write the principle that makes each work and one fault. Never copy a layout,
    character, picture or wording.
-5. **Settle the UX before the look.** First screen per role (`first_screens`), the main flow, the patterns
+5. **Settle the UX before the look.** First screen per role (`first_screens`), the main flow (`flow`), the patterns
    used, and the empty, loading, error and long-content states. Changing colour, font or
    corners is not a different experience.
 6. **Write two or three directions.** Each is one idea with its language, layout, type,
