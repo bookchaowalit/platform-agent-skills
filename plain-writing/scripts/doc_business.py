@@ -46,7 +46,11 @@ QUANTITY = re.compile(r"([\d,.]+)(?:(?!\s*[kKM]\b|m\b)\s*(?:[^\W\d_]|\()\D*)?")
 INVOICE_TITLES = ("invoice", "ใบแจ้งหนี้", "ใบแจ้งหนี้ / invoice", "invoice / ใบแจ้งหนี้")
 YES = {"yes", "true", "1"}
 SCALARS = ("title", "doc_id", "date", "due", "vat_registered")
-GATES = {"contract": "legal_reviewed", "case-study": "client_approved"}
+# The day, then who, then (for a client) how. Each has a line of its own to fill in.
+GATES = {
+    "contract": ("legal_reviewed_on", "legal_reviewed_by"),
+    "case-study": ("client_approved_on", "client_approved_by", "client_approved_how"),
+}
 
 LABELS = {
     "th": {
@@ -373,26 +377,13 @@ def show_date(value: str, lang: str) -> str:
     return f"{day.day} {MONTHS[lang][day.month - 1]} {year}"
 
 
-# Somebody by name: a word with a capital letter that is not one of these, or a Thai title
-# and what follows it.
-NOT_A_NAME = (
-    r"(?:Approved|Accepted|Agreed|Confirmed|Reviewed|Checked|Signed|By|Via|Through|From|On|In"
-    r"|The|Our|Their|Client|Customer|Lawyer|E-?mail|Mail|Phone|Call|Line|LINE|Chat|Message"
-    r"|Letter|Meeting|Person|Writing|Owner|Legal|Team|Yes|OK|Ok|Verbally|A(?=\s))\b"
-)
-A_NAME = re.compile(
-    rf"\b(?!{NOT_A_NAME})[A-Z]"
-    r"|(?:คุณ|นาย|นาง|ดร\.|ทนาย|บริษัท|ร้าน|หจก\.)(?!\s*(?:ลูกค้า|ทาง|โดย|ผ่าน|ความ))\s*[\u0e01-\u0e4e]"
-)
-
-
 def approved(doc: Document, layout: str) -> bool:
-    """The gate key says 'yes, <who>, <day>', like 'yes, Khun A by email, 2027-01-05'."""
-    said = re.fullmatch(r"(?i)yes,\s*(.+?),\s*([\d-]+)", doc.meta_str(GATES[layout]))
-    if not said or not A_NAME.search(said.group(1)):
-        return False
-    day = _date(said.group(2))
-    return bool(day and day <= dt.date.today())
+    """Every gate key is filled in and the day is not in the future."""
+    day, *rest = (doc.meta_str(key) for key in GATES[layout])
+    on = _date(day)
+    return bool(on and on <= dt.date.today()) and all(
+        re.search(r"[^\W\d_]", value) for value in rest
+    )
 
 
 def draft_note(doc: Document, layout: str, lang: str, is_draft: bool) -> str:

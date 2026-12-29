@@ -8,8 +8,9 @@ brand: "[Brand]"
 doc_id: "[CT-year-number]"
 version: "1"
 date: "[Date of the agreement, like 2027-01-05]"
-# Who reviewed it and when, like "yes, A. Lawyer, 2027-01-04". Left empty, the file always says draft.
-legal_reviewed: ""
+# The day a lawyer read it and who. Left empty, the file always says draft.
+legal_reviewed_on: ""
+legal_reviewed_by: ""
 seller:
   - "[Provider's legal name]"
   - "[Provider's address]"

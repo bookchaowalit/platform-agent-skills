@@ -825,7 +825,7 @@ def check_english(
 def _sections_missing(headings: list[Line], shape: dict[str, list[str]]) -> list[str]:
     """Sections left over when every heading stands for one section only."""
     # "Source" alone is where the numbers come from; "Source code", "Resources" are not.
-    names = [re.sub(r"resources?", "", h.text.lower()) for h in headings]
+    names = [re.sub(r"resources?|[*_`]", "", h.text.lower()) for h in headings]
     alone = r"^([\d.\s]*)source(?=\s*(?::|$))"
     names = [re.sub(alone, r"\1sources", name) for name in names]
     fits = {

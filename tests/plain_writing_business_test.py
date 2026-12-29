@@ -48,7 +48,7 @@ doc_type: case-study
 lang: en
 title: Orders are packed the same day
 client: a sample shop
-client_approved: "{approved}"
+{approved}
 ---
 
 # Orders are packed the same day
@@ -300,29 +300,27 @@ class Gates(unittest.TestCase):
         self.assertNotIn("keepNext", second)
 
     def test_case_study_is_a_draft_until_the_client_agrees(self) -> None:
+        whole = {"on": "2020-01-02", "by": "Ms A", "how": "email"}
+
+        def lines(**change: str) -> str:
+            said = whole | change
+            return "\n".join(f'client_approved_{k}: "{v}"' for k, v in said.items())
+
         for value in (
             "",
-            "yes",
-            "2020-01-02",
-            "yes, Ms A by email, 2999-01-01",
-            "yes, 2020-01-02",
-            "Ms A by email, 2020-01-02",
-            "Awaiting client approval, 2020-01-02",
-            "yes, by email, 2020-01-02",
-            "yes, approved by email, 2020-01-02",
-            "yes, the client, 2020-01-02",
-            "yes, by email from the client, 2020-01-02",
-            "yes, ลูกค้าอนุมัติแล้ว, 2020-01-02",
-            "yes, ทางอีเมล, 2020-01-02",
-            "No, 2020-01-02",
-            "Ms A has not answered, 2020-01-02",
-            "คุณ ก ไม่อนุญาต, 2020-01-02",
+            "client_approved: yes",
+            lines(on="2999-01-01"),
+            lines(on=""),
+            lines(on="yes"),
+            lines(by=""),
+            lines(by="-"),
+            lines(how=""),
         ):
             with self.subTest(value=value):
                 code, _, shown, _ = run(CASE.format(approved=value))
                 self.assertEqual(code, 0)
                 self.assertEqual(shown.count("Do not publish"), 2)
-        code, _, shown, _ = run(CASE.format(approved="yes, Ms A by email, 2020-01-02"))
+        code, _, shown, _ = run(CASE.format(approved=lines()))
         self.assertEqual(code, 0)
         self.assertNotIn("Do not publish", shown)
         self.assertNotIn("Ms A", shown)
@@ -352,13 +350,10 @@ class Gates(unittest.TestCase):
             "Governing law and disputes", "Applicable Law and Jurisdiction"
         )
         self.assertEqual(run(law)[0], 0)
-        for who in ("ทนาย ก", "คุณเอ ทางอีเมล", "Khun A"):
-            said = export_doc.parse_document(
-                f'---\nlegal_reviewed: "yes, {who}, 2020-01-04"\n---\n'
-            )
-            self.assertTrue(doc_business.approved(said, "contract"), who)
-        done = 'legal_reviewed: "yes, A. Lawyer, 2020-01-04"'
-        code, _, shown, _ = run(text.replace('legal_reviewed: ""', done))
+        half = text.replace('legal_reviewed_on: ""', "legal_reviewed_on: 2020-01-04")
+        self.assertIn("No legal review yet", run(half)[2])
+        whole = half.replace('legal_reviewed_by: ""', "legal_reviewed_by: ทนาย ก")
+        code, _, shown, _ = run(whole)
         self.assertEqual(code, 0)
         self.assertNotIn("Draft for review", shown)
         code, _, _, err = run(text.split("# Service Agreement")[0])
@@ -485,8 +480,9 @@ class Templates(unittest.TestCase):
         table = empty + "| Number | From |\n|---|---|\n"
         self.assertEqual(run(table)[0], 1)
         self.assertEqual(run(table + "| 12 | Packing log |\n")[0], 0)
-        named = text.replace("Where the numbers come from", "Source: packing logs")
-        self.assertEqual(run(named)[0], 0)
+        for title in ("Source: packing logs", "**Source**"):
+            named = text.replace("Where the numbers come from", title)
+            self.assertEqual(run(named)[0], 0)
         for title in ("Open-source tools", "Resources", "Source code"):
             other = text.replace("Where the numbers come from", title)
             self.assertEqual(run(other)[0], 1)

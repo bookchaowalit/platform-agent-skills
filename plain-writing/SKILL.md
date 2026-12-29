@@ -101,7 +101,7 @@ needs before it goes out.
   result and read it as the reader before using it.
 - An invoice, contract or case study → start from `templates/`. Issuing an invoice,
   signing, and publishing a client's story are the owner's call; never fill
-  `legal_reviewed`, `client_approved` or `vat_registered` without the real fact.
+  `legal_reviewed_*`, `client_approved_*` or `vat_registered` without the real fact.
 - Sending, uploading or posting the exported file is the owner's call.
 
 ## Resources
