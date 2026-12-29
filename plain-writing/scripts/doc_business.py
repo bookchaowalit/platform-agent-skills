@@ -21,10 +21,11 @@ from check_writing import FIELD as LEFTOVER
 from doc_model import Block, Document, Heading, Items, Paragraph, Span, Table
 
 TYPES = ("invoice", "contract", "case-study")
-# ISO 4217 currencies without cents, then those with three decimals.
+# ISO 4217 currencies without cents, then those with three and four decimals.
 WHOLE = "BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX UYI VND VUV XAF XOF XPF"
 DECIMALS = dict.fromkeys(re.findall(r"\w+", WHOLE), 0)
 DECIMALS |= dict.fromkeys(("BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"), 3)
+DECIMALS |= {"CLF": 4, "UYW": 4}
 NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
 # A number, then a unit without digits. "1 000", "1/2", "2 x 3", "1e3", "50%", "3k" and
 # "2 hours 30 minutes" are more than one plain number.
@@ -445,9 +446,9 @@ CSS = """
 .contract .biz-top,.case-study .biz-top{display:block} .contract .biz-brand,.case-study .biz-brand{margin-bottom:8px}
 .biz-sub{color:var(--muted);margin:0 0 10px;font-size:11.5pt}
 .biz-note{border:1px solid #b42318;color:#b42318;font-weight:700;font-size:9.5pt;padding:5px 10px;margin:12px 0 0}
-.contract~p,.contract~.tbl{font-size:10.5pt;line-height:1.55;margin-top:5px;margin-bottom:7px}
+.contract~p,.contract~.closing p,.contract~.tbl{font-size:10.5pt;line-height:1.55;margin-top:5px;margin-bottom:7px}
 .contract~h2,.case-study~h2{font-size:13pt;margin:15px 0 5px;padding-bottom:2px}
-.contract~p:nth-last-child(2){break-after:avoid} .contract~.signoff{break-before:avoid;gap:2mm 12mm;margin-top:6px}
+.closing{break-inside:avoid} .closing .signoff{gap:2mm 12mm;margin-top:6px}
 .parties{display:grid;grid-template-columns:1fr 1fr;gap:10mm;margin-top:14px;font-size:10pt;line-height:1.5}
 .party{overflow-wrap:break-word;min-width:0} .party div:nth-child(2){font-weight:700}
 .party .side{color:var(--muted);font-size:9pt}

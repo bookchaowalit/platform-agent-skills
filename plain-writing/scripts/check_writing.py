@@ -441,7 +441,7 @@ SHAPES: dict[str, dict[str, list[str]]] = {
         "confidentiality": ["confidential", "ความลับ"],
         "liability": ["liability", "ความรับผิด"],
         "termination": ["termination", "ending", "ยกเลิก", "เลิกสัญญา"],
-        "law": ["governing law", "dispute", "ข้อพิพาท", "กฎหมายที่ใช้"],
+        "law": ["law", "jurisdiction", "dispute", "ข้อพิพาท", "กฎหมาย"],
     },
     "case-study": {
         "problem": ["problem", "challenge", "before", "ปัญหา", "โจทย์", "ก่อนเริ่ม"],

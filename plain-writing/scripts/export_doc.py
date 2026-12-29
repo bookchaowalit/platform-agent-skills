@@ -505,7 +505,13 @@ def render_html(p: Prepared) -> str:
             f"<div>{labels['date']} ........ / ........ / ........</div></div>"
             for role in p.signoff
         )
-        parts.append(f'<section class="signoff">{boxes}</section>')
+        signatures = f'<section class="signoff">{boxes}</section>'
+        if opts.layout == "contract":
+            # The last sentence and the signatures never stand on different pages.
+            last = html_block(p.body[-1], p, state)
+            parts[-1] = body.removesuffix(last)
+            signatures = f'<div class="closing">{last}{signatures}</div>'
+        parts.append(signatures)
     fonts = opts.kit.font_css() if opts.kit else ""
     if opts.font_dir:
         for weight, name in ((400, "Sarabun-Regular.ttf"), (700, "Sarabun-Bold.ttf")):
@@ -991,7 +997,7 @@ class DocxWriter:
         if isinstance(block, Code):
             if block.lang == "mermaid":
                 return self.para(
-                    self.run(f"[{self.p.labels['diagram']}]", italic=True), "Caption"
+                    self.run(f"({self.p.labels['diagram']})", italic=True), "Caption"
                 )
             return self.para(self.run(block.text, code=False), "Code")
         if isinstance(block, Image):
@@ -1696,10 +1702,9 @@ def export(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
         try:
             if fmt == "docx":
                 write_docx(prepared, target)
-                words = check_writing.read_docx(target)
-                # Our own remark in place of a diagram is not a field to fill in.
-                words = words.replace(f"[{prepared.labels['diagram']}]", "")
-                recheck = check_writing.check_text(words, opts.check_type, str(target))
+                recheck = check_writing.check_text(
+                    check_writing.read_docx(target), opts.check_type, str(target)
+                )
                 outputs.append(
                     {
                         "format": "docx",

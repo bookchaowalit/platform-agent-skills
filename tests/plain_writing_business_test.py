@@ -151,6 +151,9 @@ class Sums(unittest.TestCase):
         self.assertEqual(
             bill("currency: KWD\nWork | 1 | 10.125").due, Decimal("10.125")
         )
+        self.assertEqual(
+            bill("currency: CLF\nWork | 1 | 1.2345").due, Decimal("1.2345")
+        )
         self.assertEqual(bill("currency: JPY\nWork | 3 | 1000").due, Decimal(3000))
 
     def test_a_blank_line_shows_no_total(self) -> None:
@@ -308,6 +311,14 @@ class Gates(unittest.TestCase):
         code, _, shown, err = run(text)
         self.assertEqual((code, err), (0, ""))
         self.assertIn("No legal review yet", shown)
+        closing = shown.split('<div class="closing">')[1].split("</section>")[0]
+        self.assertIn("the others still apply", closing)
+        self.assertEqual(closing.count('class="sig"'), 2)
+        self.assertEqual(shown.split("\nWORD\n")[0].count("the others still apply"), 1)
+        law = text.replace(
+            "Governing law and disputes", "Applicable Law and Jurisdiction"
+        )
+        self.assertEqual(run(law)[0], 0)
         done = 'legal_reviewed: "yes, A. Lawyer, 2020-01-04"'
         code, _, shown, _ = run(text.replace('legal_reviewed: ""', done))
         self.assertEqual(code, 0)
