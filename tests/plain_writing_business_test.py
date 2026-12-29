@@ -236,7 +236,17 @@ class Invoice(unittest.TestCase):
         self.assertEqual(run(text)[0], 0)
         self.assertEqual(run(text.replace("## How to pay", "## Wire transfer"))[0], 0)
         self.assertEqual(run(text.replace("## How to pay", "## Thank you"))[0], 1)
-        self.assertEqual(run(text.replace("## How to pay", "## Bank fees"))[0], 1)
+        for title, code in (
+            ("Bank fees", 1),
+            ("Transfer fees", 1),
+            ("ค่าธรรมเนียมการโอนเงิน", 1),
+            ("Payment and fees", 0),
+            ("ACH transfer", 0),
+            ("ชำระเงินและค่าธรรมเนียม", 0),
+        ):
+            with self.subTest(title=title):
+                other = text.replace("## How to pay", f"## {title}")
+                self.assertEqual(run(other)[0], code)
         self.assertEqual(run(text.replace("## How to pay", "# How to pay"))[0], 0)
 
     def test_a_field_left_in_any_place_blocks_it(self) -> None:

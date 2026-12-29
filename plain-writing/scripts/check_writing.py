@@ -469,6 +469,9 @@ SHAPES: dict[str, dict[str, list[str]]] = {
 }
 # Length limits in "units" (English words + Thai characters / 4).
 MAX_UNITS = {"memo": 600, "email": 250, "status": 400, "post": 450}
+FEES_ONLY = re.compile(
+    r"^(?!.*(?:\band\b|&)).*\b(?:fees?|charges?)$|^(?!.*และ)ค่าธรรมเนียม"
+)
 NO_HEADINGS = {"email", "post"}
 
 
@@ -930,7 +933,9 @@ def check_shape(lines: list[Line], findings: list[Finding], doc_type: str) -> No
             and doc_type in ("invoice", "contract", "case-study")
         ):
             continue  # the title names the document, it is not one of its sections
-        title = line.text.lower()
+        title = line.text.lower().strip()
+        if doc_type == "invoice" and FEES_ONLY.search(title):
+            continue  # who pays the fees is not how to pay
         for group, keys in shape.items():
             if group not in found and any(key in title for key in keys):
                 found[group] = position
