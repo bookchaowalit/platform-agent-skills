@@ -47,8 +47,10 @@ needs before it goes out.
    python3 plain-writing/scripts/export_doc.py memo.md --to docx --brand "Book Dev"
    ```
 
-   Look at the PDF pages before sending. Layouts, frontmatter keys and
-   limits are in `references/export.md`.
+   The PDF can carry a logo, number cards and charts, and its layout is
+   checked by itself (exit 4: fix before sending). Still look at the pages.
+   Layouts, frontmatter keys, cards, charts and limits are in
+   `references/export.md`.
 8. Report the score, what you changed, the files written, and any finding you
    kept on purpose with the reason.
 
@@ -104,7 +106,10 @@ needs before it goes out.
 - `scripts/thai_polish.py` — Gemini rewrites Thai so it reads natural, keeps
   every number and link (Mac only, `--public` required).
 - `scripts/export_doc.py` — turn a checked Markdown document or template into
-  DOCX and PDF with the layout of its type (`doc_model.py` reads the Markdown).
+  DOCX and PDF with the layout of its type (`doc_model.py` reads the Markdown,
+  `doc_charts.py` draws the cards and charts).
+- `scripts/check_pdf.py` — layout check the exporter runs on each PDF; also runs
+  alone on any PDF.
 - `references/export.md` — read before exporting: layouts, frontmatter keys,
   what each format supports.
 - `references/thai.md` — read when writing or fixing Thai text.
@@ -120,7 +125,7 @@ needs before it goes out.
   `scripts/thai_polish.py` (public text only) and the references above.
 - **Outputs:** the finished text, its checker score, exported files when asked, and
   findings kept on purpose.
-- **Validation:** the checker exits 0, every number and link matches the source, and
+- **Validation:** the checker and the layout check find nothing to fix, every number and link matches the source, and
   exported pages were looked at.
 - **Permissions:** writing is free; client or private text never goes to an outside
   model, and sending is the owner's call.

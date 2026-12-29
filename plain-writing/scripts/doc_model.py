@@ -5,8 +5,8 @@ One model feeds both exporters in export_doc.py, so the DOCX and the PDF of a
 document always carry the same headings, lists and tables. Covers YAML
 frontmatter (flat keys and lists), ATX headings, paragraphs, nested bullet,
 numbered and task lists, pipe tables, block quotes, fenced code (mermaid
-kept as a diagram), images on their own line, rules and page breaks
-(<!-- pagebreak -->). Inline: bold, italic, code, links and line breaks.
+kept as a diagram, kpi and chart as number cards and charts), images on their
+own line, rules and page breaks (<!-- pagebreak -->). Inline: bold, italic, code, links and line breaks.
 Standard library only.
 """
 
@@ -78,6 +78,44 @@ class Quote(Block):
 class Code(Block):
     text: str
     lang: str = ""
+
+
+@dataclass
+class Card:
+    value: str
+    label: str
+    change: str = ""
+    tone: str = ""  # "good", "bad" or nothing
+
+
+@dataclass
+class Kpi(Block):
+    cards: list[Card]
+
+
+@dataclass
+class Chart(Block):
+    kind: str
+    title: str
+    table: Table
+    values: list[list[float | None]]
+    unit: str = ""
+    note: str = ""
+    compare: bool = False
+    mark_from: str = ""
+    mark_text: str = ""
+
+    @property
+    def names(self) -> list[str]:
+        return [plain(cell) for cell in self.table.header[1:]]
+
+    @property
+    def labels(self) -> list[str]:
+        return [plain(row[0]) for row in self.table.rows]
+
+    @property
+    def cells(self) -> list[list[str]]:
+        return [[plain(cell) or "-" for cell in row[1:]] for row in self.table.rows]
 
 
 @dataclass
@@ -408,6 +446,96 @@ def _parse_table(lines: list[str], i: int) -> tuple[Table, int]:
     return Table([parse_inline(c) for c in header], rows, align), i
 
 
+CHART_KINDS = ("bar", "column", "line")
+CHART_KEYS = ("type", "title", "unit", "note", "compare", "mark")
+NO_VALUE = ("", "-", "\u2013", "\u2014")
+
+
+def parse_kpi(text: str) -> Kpi:
+    """One card a line: value | label | change | good or bad (the last two optional)."""
+    cards = []
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        cells = split_row(line)
+        if not 2 <= len(cells) <= 4 or not cells[0] or not cells[1]:
+            raise ValueError(f"kpi line needs 'value | label | change', got {line!r}")
+        cells += [""] * (4 - len(cells))
+        if cells[3] not in ("", "good", "bad"):
+            raise ValueError(f"kpi tone must be good or bad, got {cells[3]!r}")
+        cards.append(Card(*cells))
+    if not 1 <= len(cards) <= 8:
+        raise ValueError(f"a kpi block takes 1 to 8 cards, got {len(cards)}")
+    return Kpi(cards)
+
+
+def _chart_number(cell: str, title: str) -> float | None:
+    raw = cell.strip()
+    if raw in NO_VALUE:
+        return None
+    if not re.fullmatch(r"-?(\d+|\d{1,3}(,\d{3})+)(\.\d+)?\s*%?", raw):
+        raise ValueError(f"chart {title!r}: {cell!r} is not a number")
+    return float(raw.rstrip("% ").replace(",", ""))
+
+
+def parse_chart(text: str) -> Chart:
+    """Settings as 'key: value' lines, then a pipe table: names first, numbers after."""
+    options: dict[str, str] = {}
+    lines = [line for line in text.splitlines() if line.strip()]
+    while lines and not (len(lines) > 1 and _table_start(lines[0], lines[1])):
+        key, colon, value = lines.pop(0).partition(":")
+        key = key.strip().lower()
+        if not colon or key not in CHART_KEYS:
+            raise ValueError(
+                f"chart setting must be one of {', '.join(CHART_KEYS)}, got {key!r}"
+            )
+        options[key] = value.strip()
+    kind, title = options.get("type", ""), options.get("title", "")
+    if kind not in CHART_KINDS:
+        raise ValueError(
+            f"chart type must be one of {', '.join(CHART_KINDS)}, got {kind!r}"
+        )
+    if not title:
+        raise ValueError("a chart needs a title")
+    if len(lines) < 3 or not _table_start(lines[0], lines[1]):
+        raise ValueError(f"chart {title!r} needs a table with a header and rows")
+    width = len(split_row(lines[0]))
+    if any(len(split_row(line)) != width for line in lines[2:]):
+        raise ValueError(f"chart {title!r}: every row needs {width} cells")
+    table, _ = _parse_table(lines, 0)
+    table.align = ["left"] + ["right"] * (width - 1)
+    values = [[_chart_number(plain(c), title) for c in row[1:]] for row in table.rows]
+    chart = Chart(
+        kind, title, table, values, options.get("unit", ""), options.get("note", "")
+    )
+    series = len(chart.names)
+    if not 1 <= series <= 3:
+        raise ValueError(f"chart {title!r} takes 1 to 3 number columns, got {series}")
+    if any(all(row[s] is None for row in values) for s in range(series)):
+        raise ValueError(f"chart {title!r}: a number column is empty")
+    if kind == "line" and len(values) < 2:
+        raise ValueError(f"chart {title!r}: a line needs at least two rows")
+    if kind != "line" and any(v is not None and v < 0 for row in values for v in row):
+        raise ValueError(
+            f"chart {title!r}: only a line chart can show negative numbers"
+        )
+    chart.compare = options.get("compare", "").lower() in ("true", "yes", "1")
+    if chart.compare and series != 2:
+        raise ValueError(f"chart {title!r}: compare needs exactly two number columns")
+    if options.get("mark"):
+        start, bar, words = options["mark"].partition("|")
+        chart.mark_from, chart.mark_text = start.strip(), words.strip()
+        if kind != "line" or not bar or not chart.mark_text:
+            raise ValueError(
+                f"chart {title!r}: mark is 'first name | words', on a line chart"
+            )
+        if chart.mark_from not in chart.labels:
+            raise ValueError(
+                f"chart {title!r}: mark {chart.mark_from!r} is not a row name"
+            )
+    return chart
+
+
 def parse_blocks(body: str) -> list[Block]:
     body = re.sub(
         r"<!--\s*page-?break\s*-->|^\s*\\(?:newpage|pagebreak)\s*$",
@@ -433,7 +561,13 @@ def parse_blocks(body: str) -> list[Block]:
             while i < n and not lines[i].strip().startswith(mark):
                 code.append(lines[i])
                 i += 1
-            blocks.append(Code("\n".join(code), lang))
+            text = "\n".join(code)
+            if lang == "kpi":
+                blocks.append(parse_kpi(text))
+            elif lang == "chart":
+                blocks.append(parse_chart(text))
+            else:
+                blocks.append(Code(text, lang))
             i += 1
         elif line.strip() == BREAK:
             blocks.append(PageBreak())
@@ -525,6 +659,10 @@ def block_text(blocks: list[Block]) -> str:
             out.extend(plain(c) for row in block.rows for c in row)
         elif isinstance(block, Quote):
             out.extend(plain(p) for p in block.paragraphs)
+        elif isinstance(block, Kpi):
+            out.extend(f"{c.value} {c.label} {c.change}" for c in block.cards)
+        elif isinstance(block, Chart):
+            out.extend([block.title, block.note, *block.labels, *block.names])
     return "\n".join(out)
 
 

@@ -19,7 +19,8 @@ CHROME_BIN, Playwright's chrome-headless-shell, Google Chrome or chromium.
     python3 export_doc.py templates/01-prd.md --type template --to docx
 
 Exit codes: 0 exported, 1 blocked by the checker, 2 usage or read error,
-3 a format could not be built (the others were still written).
+3 a format could not be built (the others were still written), 4 the PDF was
+written but check_pdf.py found a layout problem to fix before sending.
 """
 
 from __future__ import annotations
@@ -42,13 +43,17 @@ from xml.etree import ElementTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import check_pdf
 import check_writing
+import doc_charts
 from doc_model import (
     Block,
+    Chart,
     Code,
     Document,
     Heading,
     Image,
+    Kpi,
     ListBlock,
     PageBreak,
     Paragraph,
@@ -90,6 +95,10 @@ LABELS = {
         "sign": "ลงชื่อ",
         "diagram": "แผนภาพนี้ดูได้ในฉบับ PDF",
         "missing_image": "ไม่พบภาพ",
+        "item": "รายการ",
+        "value": "ค่า",
+        "change": "เปลี่ยนแปลง",
+        "latest": "ล่าสุด",
         "draft_note": "เอกสารฉบับร่างเพื่อพิจารณา ยังไม่ถือเป็นข้อตกลงจนกว่าจะลงนามรับรอง",
         "template_note": "แม่แบบ: กรอกทุกช่องในวงเล็บเหลี่ยมก่อนนำไปใช้",
     },
@@ -111,6 +120,10 @@ LABELS = {
         "sign": "Signed",
         "diagram": "This diagram is shown in the PDF edition",
         "missing_image": "Image not found",
+        "item": "Item",
+        "value": "Value",
+        "change": "Change",
+        "latest": "latest",
         "draft_note": "Draft for review. Not binding until signed.",
         "template_note": "Template: fill in every bracketed field before use.",
     },
@@ -131,6 +144,7 @@ class Options:
     lang: str
     font_dir: Path | None = None
     base_dir: Path = Path(".")
+    logo: Path | None = None
 
 
 @dataclass
@@ -335,6 +349,10 @@ def html_block(block: Block, p: Prepared, state: dict[str, bool]) -> str:
     if isinstance(block, Quote):
         inner = "".join(f"<p>{html_spans(par)}</p>" for par in block.paragraphs)
         return f"<blockquote>{inner}</blockquote>"
+    if isinstance(block, Kpi):
+        return doc_charts.kpi_html(block)
+    if isinstance(block, Chart):
+        return doc_charts.chart_html(block, p.opts.color, p.labels)
     if isinstance(block, Code):
         if block.lang == "mermaid":
             state["mermaid"] = True
@@ -363,6 +381,52 @@ def image_path(block: Image, base: Path) -> Path | None:
     return path.resolve() if path.is_file() else None
 
 
+def find_logo(value: str, base: Path) -> Path | None:
+    """The logo file; a wrong path stops the export, so no file goes out without it."""
+    if not value:
+        return None
+    path = (base / Path(value).expanduser()).resolve()
+    if path.suffix.lower() not in (".png", ".jpg", ".jpeg", ".svg"):
+        raise ValueError(f"logo must be a PNG, JPEG or SVG file, got {value!r}")
+    if not path.is_file():
+        raise ValueError(f"logo not found: {path}")
+    if logo_ratio(path) is None:
+        raise ValueError(f"cannot read the size of the logo {path}")
+    return path
+
+
+SVG_NUMBER = r"-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
+
+
+def logo_ratio(path: Path) -> float | None:
+    """Width divided by height."""
+    if path.suffix.lower() != ".svg":
+        size = image_size(path.read_bytes())
+        return size[0] / size[1] if size and all(size) else None
+    try:
+        root = ElementTree.fromstring(path.read_bytes())
+    except ElementTree.ParseError:
+        return None
+    box = re.findall(SVG_NUMBER, root.get("viewBox", ""))
+    if len(box) != 4:
+        box = ["0", "0"] + [
+            m.group() if (m := re.match(SVG_NUMBER, root.get(side, ""))) else "0"
+            for side in ("width", "height")
+        ]
+    width, height = float(box[2]), float(box[3])
+    return width / height if width > 0 and height > 0 else None
+
+
+def logo_header_css(path: Path) -> str:
+    """The logo in the left corner of the running header, 6 mm high at most."""
+    ratio = logo_ratio(path) or 1.0
+    width = min(6 * ratio, 30.0)
+    return (
+        f"padding-left:{width + 3:.1f}mm;background:url('{path.as_uri()}') "
+        f"no-repeat left center/{width:.1f}mm {width / ratio:.1f}mm;"
+    )
+
+
 def _css_str(value: str) -> str:
     return value.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ")
 
@@ -374,6 +438,9 @@ def render_html(p: Prepared) -> str:
     body = "".join(html_block(b, p, state) for b in p.body)
     parts: list[str] = []
     brand = f'<div class="brand">{html.escape(opts.brand)}</div>' if opts.brand else ""
+    if opts.logo:
+        alt = html.escape(opts.brand or "logo", quote=True)
+        brand = f'<img class="logo" src="{opts.logo.as_uri()}" alt="{alt}">{brand}'
     if opts.layout in COVER_TYPES:
         subtitle = p.doc.meta_str("subtitle", "description")
         sub = f'<div class="sub">{html.escape(subtitle)}</div>' if subtitle else ""
@@ -428,9 +495,14 @@ def render_html(p: Prepared) -> str:
         else "@page:first{@top-left{content:none}@top-right{content:none}}"
     )
     muted = "font-family:" + FONT_STACK + ";font-size:8pt;color:#8a8984"
+    head_logo = logo_header_css(opts.logo) if opts.logo else ""
+    # Without this the first page of a cover layout would still paint the logo.
+    first = first.replace(
+        "@top-left{content:none}", "@top-left{content:none;background:none}"
+    )
     css = f"""{fonts}
 @page{{size:{size};margin:20mm 20mm 20mm;
- @top-left{{content:'{_css_str(p.short_title)}';{muted}}}
+ @top-left{{content:'{_css_str(p.short_title)}';{muted};{head_logo}}}
  @top-right{{content:'{_css_str(p.header_right)}';{muted}}}
  @bottom-left{{content:'{_css_str(opts.footer)}';{muted}}}
  @bottom-right{{content:'{labels["page"]} ' counter(page) ' / ' counter(pages);{muted}}}}}
@@ -477,7 +549,8 @@ hr{{border:none;border-top:1px solid var(--line);margin:18px 0}}
 .signoff{{display:grid;grid-template-columns:1fr 1fr;gap:8mm 12mm;margin-top:16px;break-inside:avoid}}
 .sig div{{margin:4px 0}} .sig .line{{margin-top:10mm}} .sig .role{{font-weight:700}}
 a{{color:var(--brand)}}
-"""
+.logo{{display:block;height:auto;width:auto;max-height:20mm;max-width:70mm;margin-bottom:10px}}
+{doc_charts.CSS}"""
     mermaid = ""
     if state["mermaid"]:
         mermaid = (
@@ -820,20 +893,36 @@ class DocxWriter:
                 self.run(f"[{label}: {block.alt or block.src}]", italic=True), "Caption"
             )
         ext = "png" if data[:4] == b"\x89PNG" else "jpeg"
+        max_h = round((self.page_h - 2 * MARGIN) * EMU_PER_TWIP * 0.8)
+        drawing = self.drawing(
+            data, ext, size, block.alt, self.text_w * EMU_PER_TWIP, max_h
+        )
+        out = self.para(drawing, "Figure")
+        if block.alt:
+            out += self.para(self.run(block.alt), "Caption")
+        return out
+
+    def drawing(
+        self,
+        data: bytes,
+        ext: str,
+        size: tuple[int, int],
+        alt: str,
+        max_w: int,
+        max_h: int,
+    ) -> str:
         name = f"image{len(self.media) + 1}.{ext}"
         self.media.append((name, data))
         rid = self.rel(f"{REL}/image", f"media/{name}")
-        max_w = self.text_w * EMU_PER_TWIP
         cx, cy = size[0] * 9525, size[1] * 9525
         if cx > max_w:
             cx, cy = max_w, round(cy * max_w / cx)
-        max_h = round((self.page_h - 2 * MARGIN) * EMU_PER_TWIP * 0.8)
         if cy > max_h:
             cx, cy = round(cx * max_h / cy), max_h
         pid = self.uid()
-        drawing = (
+        return (
             f'<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
-            f'<wp:extent cx="{cx}" cy="{cy}"/><wp:docPr id="{pid}" name="Picture {pid}" descr="{x(block.alt)}"/>'
+            f'<wp:extent cx="{cx}" cy="{cy}"/><wp:docPr id="{pid}" name="Picture {pid}" descr="{x(alt)}"/>'
             '<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
             '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
             f'<pic:pic><pic:nvPicPr><pic:cNvPr id="{pid}" name="{name}"/><pic:cNvPicPr/></pic:nvPicPr>'
@@ -842,10 +931,21 @@ class DocxWriter:
             '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>'
             "</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"
         )
-        out = self.para(drawing, "Figure")
-        if block.alt:
-            out += self.para(self.run(block.alt), "Caption")
-        return out
+
+    def logo(self) -> str:
+        """The logo above the brand line; Word cannot take the SVG, so that one is left out."""
+        path = self.p.opts.logo
+        if not path or path.suffix.lower() == ".svg":
+            return ""
+        data = path.read_bytes()
+        size = image_size(data)
+        if not size:
+            return ""
+        ext = "png" if data[:4] == b"\x89PNG" else "jpeg"
+        mm = 36000  # EMU
+        return self.para(
+            self.drawing(data, ext, size, self.p.opts.brand or "logo", 70 * mm, 20 * mm)
+        )
 
     def block(self, block: Block) -> str:
         if isinstance(block, Heading):
@@ -856,6 +956,10 @@ class DocxWriter:
             return self.list_block(block)
         if isinstance(block, Table):
             return self.table(block)
+        if isinstance(block, (Kpi, Chart)):
+            return "".join(
+                self.block(b) for b in doc_charts.as_blocks(block, self.p.labels)
+            )
         if isinstance(block, Quote):
             return "".join(
                 self.para(self.spans(par), "Quote") for par in block.paragraphs
@@ -929,6 +1033,7 @@ class DocxWriter:
                 )
             )
             out.append(self.para("", "", '<w:spacing w:before="2600" w:after="0"/>'))
+            out.append(self.logo())
             if opts.brand:
                 out.append(
                     self.para(
@@ -958,6 +1063,7 @@ class DocxWriter:
                 )
             out.append(self.page_break())
         elif opts.layout in MEMO_TYPES:
+            out.append(self.logo())
             if opts.brand:
                 out.append(
                     self.para(
@@ -970,6 +1076,7 @@ class DocxWriter:
                 out.append(self.kv_table(p.memo_rows, 1500, self.text_w - 1500, False))
             out.append(self.para("", "Rule"))
         else:
+            out.append(self.logo())
             if opts.brand:
                 out.append(
                     self.para(
@@ -1431,9 +1538,38 @@ def build_options(doc: Document, args: argparse.Namespace, source: Path) -> Opti
     if lang not in LABELS:
         lang = language(doc.title + "\n" + block_text(doc.blocks))
     font_dir = Path(args.font_dir) if args.font_dir else None
-    return Options(
-        layout, check_type, brand, color.lower(), footer, lang, font_dir, source.parent
+    logo = (
+        find_logo(args.logo, Path.cwd())
+        if args.logo
+        else find_logo(doc.meta_str("logo"), source.resolve().parent)
     )
+    return Options(
+        layout,
+        check_type,
+        brand,
+        color.lower(),
+        footer,
+        lang,
+        font_dir,
+        source.parent,
+        logo,
+    )
+
+
+def check_visual_words(doc: Document, report: check_writing.Report, kind: str) -> None:
+    """The writing checker skips fenced blocks; look for leftovers in cards and charts."""
+    text = "\n".join(
+        doc_charts.words(b) for b in doc.blocks if isinstance(b, (Kpi, Chart))
+    )
+    found: list[check_writing.Finding] = []
+    check_writing.check_ready(check_writing.split_lines(text), found, kind)
+    for finding in found:
+        finding.line = 0
+    if found:
+        report.findings[:0] = found
+        report.verdict = "revise"
+        lost = len(found) * check_writing.SEVERITY_WEIGHT["high"]
+        report.score = max(0, report.score - lost)
 
 
 def export(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
@@ -1448,6 +1584,7 @@ def export(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
         "outputs": [],
     }
     report = check_writing.check_text(text, opts.check_type, str(source))
+    check_visual_words(doc, report, opts.check_type)
     result["check"] = {
         "type": opts.check_type,
         "score": report.score,
@@ -1489,12 +1626,22 @@ def export(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
                 pages = write_pdf(
                     page, target, "mermaid" in page and 'class="mermaid"' in page
                 )
+                layout = check_pdf.check_export(
+                    page,
+                    target,
+                    find_chrome() or "",
+                    257 if prepared.landscape else 170,
+                    args.check_links,
+                )
+                if layout.blocking and code == 0:
+                    code = 4
                 outputs.append(
                     {
                         "format": "pdf",
                         "path": str(target),
                         "bytes": target.stat().st_size,
                         "pages": pages,
+                        "layout": layout.as_dict(),
                     }
                 )
             elif fmt == "html":
@@ -1530,6 +1677,14 @@ def main(argv: list[str] | None = None) -> int:
         help="layout; default from frontmatter doc_type/type",
     )
     parser.add_argument("--brand", help="brand line on the cover and footer")
+    parser.add_argument(
+        "--logo", help="PNG, JPEG or SVG logo for the cover and the page header"
+    )
+    parser.add_argument(
+        "--check-links",
+        action="store_true",
+        help="also open every web link in the PDF to see that it answers",
+    )
     parser.add_argument("--color", help="brand colour, e.g. #1f4e79")
     parser.add_argument("--footer", help="footer text (default: the brand)")
     parser.add_argument(
@@ -1567,6 +1722,8 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 f"\n{item['format']}: {item['path']} ({round(int(item['bytes']) / 1024)} KB{extra})"
             )
+            if "layout" in item:
+                print(check_pdf.render_text(item["layout"]))
     return code
 
 
