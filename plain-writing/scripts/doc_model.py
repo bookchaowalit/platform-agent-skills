@@ -5,7 +5,7 @@ One model feeds both exporters in export_doc.py, so the DOCX and the PDF of a
 document always carry the same headings, lists and tables. Covers YAML
 frontmatter (flat keys and lists), ATX headings, paragraphs, nested bullet,
 numbered and task lists, pipe tables, block quotes, fenced code (mermaid
-kept as a diagram, kpi and chart as number cards and charts), images on their
+kept as a diagram, kpi and chart as number cards and charts, items as a bill), images on their
 own line, rules and page breaks (<!-- pagebreak -->). Inline: bold, italic, code, links and line breaks.
 Standard library only.
 """
@@ -135,6 +135,14 @@ class PageBreak(Block):
 
 
 @dataclass
+class Items(Block):
+    """What is charged for; doc_business.py works out the amounts."""
+
+    rows: list[tuple[str, str, str]]  # description, quantity, price of one
+    settings: dict[str, str]
+
+
+@dataclass
 class Document:
     meta: dict[str, str | list[str]]
     blocks: list[Block]
@@ -221,18 +229,138 @@ def parse_frontmatter(text: str) -> tuple[dict[str, str | list[str]], str]:
 
 # --- Inline --------------------------------------------------------------------
 
+# Tags left out of the page. Anything else, such as <XL>, is the writer's own words.
+HTML_TAGS = "|".join(
+    [
+        "a",
+        "abbr",
+        "acronym",
+        "address",
+        "area",
+        "article",
+        "aside",
+        "audio",
+        "b",
+        "base",
+        "bdi",
+        "bdo",
+        "big",
+        "blockquote",
+        "body",
+        "button",
+        "canvas",
+        "caption",
+        "center",
+        "cite",
+        "code",
+        "col",
+        "colgroup",
+        "data",
+        "datalist",
+        "dd",
+        "del",
+        "details",
+        "dfn",
+        "dialog",
+        "div",
+        "dl",
+        "dt",
+        "em",
+        "embed",
+        "fieldset",
+        "figcaption",
+        "figure",
+        "font",
+        "footer",
+        "form",
+        "h[1-6]",
+        "head",
+        "header",
+        "hgroup",
+        "hr",
+        "html",
+        "i",
+        "iframe",
+        "img",
+        "input",
+        "ins",
+        "kbd",
+        "label",
+        "legend",
+        "li",
+        "link",
+        "main",
+        "map",
+        "mark",
+        "math",
+        "menu",
+        "meta",
+        "meter",
+        "nav",
+        "noscript",
+        "object",
+        "ol",
+        "optgroup",
+        "option",
+        "output",
+        "p",
+        "param",
+        "picture",
+        "pre",
+        "progress",
+        "q",
+        "rp",
+        "rt",
+        "ruby",
+        "s",
+        "samp",
+        "script",
+        "search",
+        "section",
+        "select",
+        "slot",
+        "small",
+        "source",
+        "span",
+        "strike",
+        "strong",
+        "style",
+        "sub",
+        "summary",
+        "sup",
+        "svg",
+        "table",
+        "tbody",
+        "td",
+        "template",
+        "textarea",
+        "tfoot",
+        "th",
+        "thead",
+        "time",
+        "title",
+        "tr",
+        "track",
+        "tt",
+        "u",
+        "ul",
+        "var",
+        "video",
+        "wbr",
+    ]
+)
 INLINE = re.compile(
-    r"(?P<code>`+)(?P<codetext>.+?)(?P=code)"
+    r"(?P<code>(?<!`)`+(?!`))(?P<codetext>.+?)(?<!`)(?P=code)(?!`)"
     r"|!\[(?P<imgalt>[^\]]*)\]\([^)]*\)"
     r"|\[(?P<ltext>[^\]]+)\]\((?P<lurl><[^>]*>|[^)\s]+)(?:\s+\"[^\"]*\")?\)"
-    r"|<(?P<auto>(?:https?://|mailto:)[^>\s]+)>"
+    r"|<(?P<auto>(?:https?://|mailto:)[^>\s]+|[^@<>\s]+@[^@<>\s]+)>"
     r"|(?P<b>\*\*|__)(?P<btext>\S(?:.*?\S)?)(?P=b)"
     r"|\*(?P<itext>[^*\s](?:[^*]*?[^*\s])?)\*"
     r"|(?<![A-Za-z0-9_])_(?P<utext>[^_\s](?:[^_]*?[^_\s])?)_(?![A-Za-z0-9_])"
     r"|~~(?P<strike>.+?)~~"
-    r"|(?P<br><br\s*/?>)"
+    r"|(?P<br><(?i:br)(?:\s[^>]*)?/?>)"
     r"|\\(?P<esc>[\\`*_{}\[\]()#+\-.!|~<>])"
-    r"|(?P<html></?[A-Za-z][^>]*>)"
+    rf"|(?P<html></?(?i:{HTML_TAGS})(?=[\s/>])[^>]*>)"
 )
 
 
@@ -268,7 +396,9 @@ def parse_inline(
             url = m.group("lurl").strip("<>")
             spans.extend(parse_inline(m.group("ltext"), bold, italic, url))
         elif m.group("auto") is not None:
-            add(m.group("auto"), link=m.group("auto"))
+            auto = m.group("auto")
+            bare = ":" not in auto  # an address like name@example.com
+            add(auto, link=f"mailto:{auto}" if bare else auto)
         elif m.group("btext") is not None:
             spans.extend(parse_inline(m.group("btext"), True, italic, link))
         elif m.group("itext") is not None or m.group("utext") is not None:
@@ -343,24 +473,41 @@ def _join(lines: list[str]) -> str:
     return out
 
 
-def split_row(line: str) -> list[str]:
+def split_row(line: str, table: bool = True) -> list[str]:
     s = line.strip()
     s = s.removeprefix("|")
     if s.endswith("|") and not s.endswith("\\|"):
         s = s[:-1]
     cells: list[str] = []
     buf: list[str] = []
-    in_code = False
+    fence = ""  # the backticks that opened a code span
     i = 0
     while i < len(s):
         ch = s[i]
-        if ch == "\\" and s[i + 1 : i + 2] == "|":
+        if s.startswith("\\\\", i) and not table and not fence:
+            buf.append("\\\\")  # a written backslash, so the next bar is a bar
+            i += 2
+            continue
+        # In a table \| is a bar even inside code; a bill keeps its code as written.
+        if s.startswith("\\|", i) and (table or not fence):
             buf.append("|")
             i += 2
             continue
+        if s.startswith("\\`", i) and not fence:
+            buf.append("\\`")
+            i += 2
+            continue
         if ch == "`":
-            in_code = not in_code
-        if ch == "|" and not in_code:
+            ticks = s[i : len(s) - len(s[i:].lstrip("`"))]
+            closed = re.search(rf"(?<!`){ticks}(?!`)", s[i + len(ticks) :])
+            if fence == ticks:
+                fence = ""
+            elif not fence and closed:  # a lone backtick opens nothing
+                fence = ticks
+            buf.append(ticks)
+            i += len(ticks)
+            continue
+        if ch == "|" and not fence:
             cells.append("".join(buf).strip())
             buf = []
         else:
@@ -448,6 +595,7 @@ def _parse_table(lines: list[str], i: int) -> tuple[Table, int]:
 
 CHART_KINDS = ("bar", "column", "line")
 CHART_KEYS = ("type", "title", "unit", "note", "compare", "mark")
+ITEM_KEYS = ("currency", "discount", "vat", "withholding", "paid")
 NO_VALUE = ("", "-", "\u2013", "\u2014")
 
 
@@ -467,6 +615,39 @@ def parse_kpi(text: str) -> Kpi:
     if not 1 <= len(cards) <= 8:
         raise ValueError(f"a kpi block takes 1 to 8 cards, got {len(cards)}")
     return Kpi(cards)
+
+
+def parse_items(text: str) -> Items:
+    """Settings (vat: 7), then one line each: description | quantity | unit price."""
+    settings: dict[str, str] = {}
+    rows = []
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        pair = re.fullmatch(r"\s*([a-z_]+)\s*:\s*([^|]+?)\s*", line)
+        if pair:
+            key = pair.group(1)
+            if key not in ITEM_KEYS or key in settings:
+                raise ValueError(f"items setting {key!r} is unknown or given twice")
+            settings[key] = pair.group(2)
+            continue
+        words = re.sub(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)|\\.", "x", line)
+        tag = re.search(rf"</?(?i:{HTML_TAGS})(?=[\s/>])[^>]*>", words)
+        if tag:  # it would be left out of the bill without a word
+            raise ValueError(f"items: write \\< for a real <, got {tag.group(0)!r}")
+        if re.search(r"~~.+?~~", words):
+            raise ValueError(f"items: take out the struck-out words, got {line!r}")
+        cells = split_row(line, table=False)
+        # Only the words may carry marks: a struck-out price is not a price.
+        cells[0] = plain(parse_inline(cells[0]))
+        if len(cells) != 3 or not all(cells):
+            raise ValueError(
+                f"items line needs 'description | quantity | unit price', got {line!r}"
+            )
+        rows.append((cells[0], cells[1], cells[2]))
+    if not rows:
+        raise ValueError("items block has no lines")
+    return Items(rows, settings)
 
 
 def _chart_number(cell: str, title: str) -> float | None:
@@ -543,7 +724,12 @@ def parse_blocks(body: str) -> list[Block]:
         body,
         flags=re.IGNORECASE | re.MULTILINE,
     )
-    body = re.sub(r"<!--.*?-->", "", body, flags=re.DOTALL)
+    body = re.sub(  # a remark goes, `<!-- x -->` stays
+        r"(?<!`)(?P<t>`+)(?!`)[^\n]+?(?<!`)(?P=t)(?!`)|<!--.*?-->",
+        lambda m: m.group() if m.group("t") else "",
+        body,
+        flags=re.DOTALL,
+    )
     lines = body.splitlines()
     blocks: list[Block] = []
     i, n = 0, len(lines)
@@ -558,7 +744,8 @@ def parse_blocks(body: str) -> list[Block]:
             mark, lang = fence.group(1), fence.group(2).lower()
             code: list[str] = []
             i += 1
-            while i < n and not lines[i].strip().startswith(mark):
+            closing = re.compile(rf"\s*{mark}[{mark[0]}]*\s*")
+            while i < n and not closing.fullmatch(lines[i]):
                 code.append(lines[i])
                 i += 1
             text = "\n".join(code)
@@ -566,6 +753,8 @@ def parse_blocks(body: str) -> list[Block]:
                 blocks.append(parse_kpi(text))
             elif lang == "chart":
                 blocks.append(parse_chart(text))
+            elif lang == "items":
+                blocks.append(parse_items(text))
             else:
                 blocks.append(Code(text, lang))
             i += 1
@@ -663,6 +852,9 @@ def block_text(blocks: list[Block]) -> str:
             out.extend(f"{c.value} {c.label} {c.change}" for c in block.cards)
         elif isinstance(block, Chart):
             out.extend([block.title, block.note, *block.labels, *block.names])
+        elif isinstance(block, Items):
+            out.extend(cell for row in block.rows for cell in row)
+            out.extend(block.settings.values())
     return "\n".join(out)
 
 

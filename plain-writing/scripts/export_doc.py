@@ -45,6 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import brand_kit
 import check_pdf
 import check_writing
+import doc_business
 import doc_charts
 from doc_model import (
     Block,
@@ -53,6 +54,7 @@ from doc_model import (
     Document,
     Heading,
     Image,
+    Items,
     Kpi,
     ListBlock,
     PageBreak,
@@ -68,7 +70,16 @@ from doc_model import (
 )
 from image_files import image_size, logo_ratio
 
-LAYOUT_TYPES = ("report", "proposal", "pack", "memo", "status", "generic", "template")
+LAYOUT_TYPES = (
+    "report",
+    "proposal",
+    "pack",
+    "memo",
+    "status",
+    "generic",
+    *doc_business.TYPES,
+    "template",
+)
 COVER_TYPES = {"report", "proposal", "pack", "template"}
 MEMO_TYPES = {"memo", "status"}
 DEFAULT_COLOR = "#1f4e79"
@@ -149,6 +160,7 @@ class Options:
     kit: brand_kit.Kit | None = None
     logo_docx: Path | None = None
     accent: str = ""
+    fields_left: bool = False  # exported with --force while a [field] is still open
 
     def font_stack(self, part: str = "body") -> str:
         """The kit's fonts first, then the ones every document falls back to."""
@@ -182,7 +194,12 @@ class Prepared:
 def resolve_types(doc: Document, requested: str | None) -> tuple[str, str]:
     """Return (layout, checker type) from --type, then frontmatter."""
     status = doc.meta_str("status").lower()
-    value = (requested or doc.meta_str("doc_type", "type") or "").lower()
+    own = doc.meta_str("doc_type", "type").lower()
+    value = (requested or own).lower()
+    if value in doc_business.TYPES:
+        return value, "template" if status == "template" else value
+    if requested == "template" and own in doc_business.TYPES:
+        return own, "template"
     if requested == "template" or (not requested and status == "template"):
         return "template", "template"
     if value in ("email", "post"):
@@ -205,22 +222,29 @@ def prepare(doc: Document, opts: Options) -> Prepared:
     body = list(doc.blocks)
     if len(h1) == 1:
         body.remove(h1[0])
+    if opts.layout == "invoice":
+        body = doc_business.with_payment(doc, body, opts.lang)
     title = doc.title or "Untitled"
     short = re.sub(r"^.{1,60}?\s+[\u2014-]\s+", "", title, count=1)
     status = doc.meta_str("status")
     label = ""
-    if opts.layout == "template":
+    is_draft = status.lower() in DRAFT_STATUSES
+    held = ""  # why a contract, invoice or case study may not go out yet
+    if opts.layout in doc_business.TYPES:
+        held = doc_business.draft_note(doc, opts.layout, opts.lang, is_draft)
+    if opts.check_type == "template":
         label = labels["template"]
-    elif status.lower() in DRAFT_STATUSES:
+    elif is_draft or held:
         label = labels["draft"]
     doc_id = doc.meta_str("doc_id", "document_id", "id")
-    version = doc.meta_str("version").lstrip("vV")
-    right = "  \u00b7  ".join(
-        p for p in (doc_id, f"v{version}" if version else "", label) if p
-    )
+    version = re.sub(r"^[vV](?=\d)", "", doc.meta_str("version"))
+    edition = f"v{version}" if version[:1].isdigit() else version
+    right = "  \u00b7  ".join(p for p in (doc_id, edition, label) if p)
     note = doc.meta_str("note")
-    if not note and opts.layout == "template":
+    if opts.check_type == "template" and (not note or held):
         note = labels["template_note"]
+    elif held:
+        note = held
     elif not note and label == labels["draft"]:
         note = labels["draft_note"]
     meta_rows = [
@@ -362,6 +386,8 @@ def html_block(block: Block, p: Prepared, state: dict[str, bool]) -> str:
         return doc_charts.kpi_html(block)
     if isinstance(block, Chart):
         return doc_charts.chart_html(block, p.opts.color, p.labels)
+    if isinstance(block, Items):
+        return doc_business.items_html(block, p.opts.lang)
     if isinstance(block, Code):
         if block.lang == "mermaid":
             state["mermaid"] = True
@@ -455,6 +481,12 @@ def render_html(p: Prepared) -> str:
             f'<header class="memo">{brand}<h1 class="doc-h1">{html.escape(p.title)}</h1>'
             f'<table class="memo-meta">{rows}</table></header>'
         )
+    elif opts.layout in doc_business.TYPES:
+        parts.append(
+            doc_business.head_html(
+                p.doc, opts.layout, opts.lang, p.title, brand, p.note
+            )
+        )
     else:
         parts.append(f'{brand}<h1 class="doc-h1">{html.escape(p.title)}</h1>')
     if p.toc:
@@ -473,7 +505,13 @@ def render_html(p: Prepared) -> str:
             f"<div>{labels['date']} ........ / ........ / ........</div></div>"
             for role in p.signoff
         )
-        parts.append(f'<section class="signoff">{boxes}</section>')
+        signatures = f'<section class="signoff">{boxes}</section>'
+        if opts.layout == "contract":
+            # The last sentence and the signatures never stand on different pages.
+            last = html_block(p.body[-1], p, state)
+            parts[-1] = body.removesuffix(last)
+            signatures = f'<div class="closing">{last}{signatures}</div>'
+        parts.append(signatures)
     fonts = opts.kit.font_css() if opts.kit else ""
     if opts.font_dir:
         for weight, name in ((400, "Sarabun-Regular.ttf"), (700, "Sarabun-Bold.ttf")):
@@ -543,7 +581,7 @@ hr{{border:none;border-top:1px solid var(--line);margin:18px 0}}
 .sig div{{margin:4px 0}} .sig .line{{margin-top:10mm}} .sig .role{{font-weight:700}}
 a{{color:var(--brand)}}
 .logo{{display:block;height:auto;width:auto;max-height:20mm;max-width:70mm;margin-bottom:10px}}
-{doc_charts.CSS}"""
+{doc_charts.CSS}{doc_business.CSS}"""
     mermaid = ""
     if state["mermaid"]:
         mermaid = (
@@ -726,8 +764,17 @@ class DocxWriter:
             for j, chunk in enumerate(line.split("\t")):
                 if j:
                     pieces.append("<w:tab/>")
-                if chunk:
-                    pieces.append(f'<w:t xml:space="preserve">{x(chunk)}</w:t>')
+                # A bracket in a finished document is text, not a field to fill in.
+                # On its own in the run it looks the same, and read_docx() can tell.
+                final = (
+                    self.p.opts.check_type != "template" and not self.p.opts.fields_left
+                )
+                parts = re.split(r"(\[)", chunk) if final else [chunk]
+                pieces += [
+                    f'<w:t xml:space="preserve">{x(part)}</w:t>'
+                    for part in parts
+                    if part or chunk == "["  # never alone, so it can be told apart
+                ]
         return f"<w:r>{rpr}{''.join(pieces)}</w:r>"
 
     def spans(self, spans: list[Span], **base: object) -> str:
@@ -935,7 +982,11 @@ class DocxWriter:
         if isinstance(block, Heading):
             return self.heading(block)
         if isinstance(block, Paragraph):
-            return self.para(self.spans(block.spans))
+            # The signatures must not stand on a page without the contract's words.
+            last = self.p.signoff and block is self.p.body[-1]
+            return self.para(
+                self.spans(block.spans), "", "<w:keepNext/>" if last else ""
+            )
         if isinstance(block, ListBlock):
             return self.list_block(block)
         if isinstance(block, Table):
@@ -944,6 +995,10 @@ class DocxWriter:
             return "".join(
                 self.block(b) for b in doc_charts.as_blocks(block, self.p.labels)
             )
+        if isinstance(block, Items):
+            table, said = doc_business.items_table(block, self.p.opts.lang)
+            words = self.para(self.run(said), "", '<w:jc w:val="right"/>')
+            return self.table(table) + (words if said else "")
         if isinstance(block, Quote):
             return "".join(
                 self.para(self.spans(par), "Quote") for par in block.paragraphs
@@ -951,7 +1006,7 @@ class DocxWriter:
         if isinstance(block, Code):
             if block.lang == "mermaid":
                 return self.para(
-                    self.run(f"[{self.p.labels['diagram']}]", italic=True), "Caption"
+                    self.run(f"({self.p.labels['diagram']})", italic=True), "Caption"
                 )
             return self.para(self.run(block.text, code=False), "Code")
         if isinstance(block, Image):
@@ -1071,6 +1126,7 @@ class DocxWriter:
                 out.append(self.kv_table(p.memo_rows, 1500, self.text_w - 1500, False))
             out.append(self.para("", "Rule"))
         else:
+            business = opts.layout in doc_business.TYPES
             out.append(self.logo())
             if opts.brand:
                 out.append(
@@ -1085,6 +1141,8 @@ class DocxWriter:
                     )
                 )
             out.append(self.para(self.run(p.title), "Title"))
+            if business:
+                out.append(self.business_head())
         if p.toc:
             out.append(self.para(self.run(p.labels["contents"]), "TOCHeading"))
             for index, heading in enumerate(p.toc):
@@ -1108,6 +1166,25 @@ class DocxWriter:
                     self.para(begin + link + end, f"TOC{p.section_level(heading)}")
                 )
             out.append(self.page_break())
+        return "".join(out)
+
+    def business_head(self) -> str:
+        """Number, dates and the two sides of an invoice or a contract."""
+        p, layout, lang = self.p, self.p.opts.layout, self.p.opts.lang
+        out = []
+        subtitle = p.doc.meta_str("subtitle", "description")
+        if subtitle:
+            out.append(self.para(self.run(subtitle), "Subtitle"))
+        rows = doc_business.head_rows(p.doc, layout, lang)
+        if rows:
+            out.append(self.kv_table(rows, 2100, self.text_w - 2100, False))
+        if p.note:
+            out.append(self.para(self.run(p.note, bold=True, color="B42318")))
+        for label, lines in doc_business.parties(p.doc, layout, lang):
+            out.append(self.para("", "Spacer"))
+            sides = [(label, lines[0]), *(("", line) for line in lines[1:])]
+            out.append(self.kv_table(sides, 2100, self.text_w - 2100, False))
+        out.append(self.para("", "Rule"))
         return "".join(out)
 
     def signoff(self) -> str:
@@ -1141,15 +1218,18 @@ class DocxWriter:
                         )
                     )
                 cells += f'<w:tc><w:tcPr><w:tcW w:w="{half}" w:type="dxa"/></w:tcPr>{content or self.para("", "TableText")}</w:tc>'
+            if i + 2 < len(roles):  # all signatures on one page
+                name = '<w:pStyle w:val="TableText"/>'
+                cells = cells.replace(name, name + "<w:keepNext/>")
             rows += f"<w:tr><w:trPr><w:cantSplit/></w:trPr>{cells}</w:tr>"
         nil = "".join(
             f'<w:{s} w:val="nil"/>'
             for s in ("top", "left", "bottom", "right", "insideH", "insideV")
         )
         return (
-            self.para("", "Spacer")
+            self.para("", "Spacer", "<w:keepNext/>")
             + f'<w:tbl><w:tblPr><w:tblW w:w="{half * 2}" w:type="dxa"/><w:tblBorders>{nil}</w:tblBorders>'
-            '<w:tblLayout w:type="fixed"/></w:tblPr>'
+            f'<w:tblLayout w:type="fixed"/><w:tblCaption w:val="{check_writing.SIGNATURES}"/></w:tblPr>'
             f'<w:tblGrid><w:gridCol w:w="{half}"/><w:gridCol w:w="{half}"/></w:tblGrid>{rows}</w:tbl>'
             + self.para("", "Spacer")
         )
@@ -1605,6 +1685,17 @@ def export(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
         "brand_kit": opts.kit.id if opts.kit else None,
         "outputs": [],
     }
+    pictures: list[Image] = []
+    if opts.layout in doc_business.TYPES:
+        doc_business.validate(
+            doc, doc.blocks, opts.layout, opts.lang, opts.check_type == "template"
+        )
+        if opts.check_type != "template":
+            pictures = [block for block in doc.blocks if isinstance(block, Image)]
+        for block in pictures:
+            path = image_path(block, source.parent)
+            if not path or not path.stat().st_size:
+                raise ValueError(f"picture not found or empty: {block.src}")
     report = check_writing.check_text(text, opts.check_type, str(source))
     check_visual_words(doc, report, opts.check_type)
     result["check"] = {
@@ -1619,6 +1710,7 @@ def export(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
     if high and not args.force:
         result["blocked"] = True
         return 1, result
+    opts.fields_left = any(f.rule == "placeholder" for f in high)
     prepared = prepare(doc, opts)
     out_dir = Path(args.out) if args.out else source.parent
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -1629,6 +1721,10 @@ def export(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
         target = out_dir / f"{stem}.{fmt}"
         try:
             if fmt == "docx":
+                for block in pictures:
+                    path = image_path(block, source.parent)
+                    if not path or not image_size(path.read_bytes()):
+                        raise RuntimeError(f"Word needs a PNG or JPEG: {block.src}")
                 write_docx(prepared, target)
                 recheck = check_writing.check_text(
                     check_writing.read_docx(target), opts.check_type, str(target)

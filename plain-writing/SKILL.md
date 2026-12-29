@@ -17,7 +17,7 @@ needs before it goes out.
 
 1. Name the reader and what they should know, decide or do after reading.
    Pick the document type: `report`, `proposal`, `memo`, `email`, `status`,
-   `post`, or `generic`.
+   `post`, `invoice`, `contract`, `case-study`, or `generic`.
 2. Draft with the shape for that type in `references/document-shapes.md`.
 3. Write with the rules below and the language file:
    `references/thai.md` for Thai, `references/english.md` for English.
@@ -99,6 +99,9 @@ needs before it goes out.
   data, company (NexaTech) material, keys or personal records. Exit 1 means a
   number or link went missing: put it back by hand. Run the checker on the
   result and read it as the reader before using it.
+- An invoice, contract or case study → start from `templates/`. Issuing an invoice,
+  signing, and publishing a client's story are the owner's call; never fill
+  `legal_reviewed_*`, `client_approved_*` or `vat_registered` without the real fact.
 - Sending, uploading or posting the exported file is the owner's call.
 
 ## Resources
@@ -113,6 +116,8 @@ needs before it goes out.
   `doc_charts.py` draws the cards and charts).
 - `scripts/check_pdf.py` — layout check the exporter runs on each PDF; also runs
   alone on any PDF.
+- `templates/` — blank invoice, contract and case study, Thai and English; copy,
+  fill, export. The totals are worked out by the exporter.
 - `references/export.md` — read before exporting: layouts, frontmatter keys,
   what each format supports.
 - `references/thai.md` — read when writing or fixing Thai text.

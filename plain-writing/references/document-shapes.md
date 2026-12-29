@@ -38,6 +38,16 @@ Client proposals and quotes with scope (see also `client-discovery-and-proposals
 
 Usually 400-1,200 words. Price and dates are never left as placeholders.
 
+## invoice, contract, case-study
+
+Start from `templates/`; `references/export.md` has the settings and rules.
+
+| Type | Sections the checker looks for |
+|---|---|
+| `invoice` | None; the exporter needs `payment` at the top and one `items` block. One page |
+| `contract` | Scope, payment, acceptance, ownership of the work, confidentiality, liability, termination, law and disputes. Clauses are numbered in the text (1.1, 1.2) so a reference stays right |
+| `case-study` | Problem, what we did, result, where the numbers come from. One or two pages |
+
 ## memo
 
 Internal note asking for a decision or informing a change. At most 600 words.
