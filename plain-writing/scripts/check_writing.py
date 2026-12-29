@@ -466,17 +466,27 @@ NO_HEADINGS = {"email", "post"}
 # --- Reading ---------------------------------------------------------------
 
 
+CODE_FONTS = ("Courier New", "Consolas", "Menlo")
+
+
 def read_docx(path: Path) -> str:
     ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
     with zipfile.ZipFile(path) as archive:
         root = ElementTree.fromstring(archive.read("word/document.xml"))
     out: list[str] = []
     for para in root.iter(f"{{{ns['w']}}}p"):
-        text = "".join(node.text or "" for node in para.iter(f"{{{ns['w']}}}t"))
+        text = ""
+        for run in para.iter(f"{{{ns['w']}}}r"):
+            words = "".join(node.text or "" for node in run.iter(f"{{{ns['w']}}}t"))
+            font = run.find("w:rPr/w:rFonts", ns)
+            name = font.get(f"{{{ns['w']}}}ascii", "") if font is not None else ""
+            text += f"`{words}`" if words and name in CODE_FONTS else words
         style = para.find("w:pPr/w:pStyle", ns)
         style_id = style.get(f"{{{ns['w']}}}val", "") if style is not None else ""
         level = re.match(r"(?i)(heading|หัวเรื่อง)\s*(\d)", style_id)
-        if style_id.lower() == "title":
+        if style_id.lower() == "code":
+            text = f"```\n{text}\n```"
+        elif style_id.lower() == "title":
             text = f"# {text}"
         elif level:
             text = f"{'#' * (int(level.group(2)) + 1)} {text}"
@@ -1035,6 +1045,8 @@ def check_fields(text: str, findings: list[Finding], doc_type: str) -> None:
     # Code and diagrams use brackets of their own; cards, charts and bills do not.
     text = re.sub(r"(?ms)^\s*(```+|~~~+)(\w*)[^\n]*\n(.*?)^\s*\1\s*$", _own_words, text)
     text = re.sub(r"(`+)[^\n]+?\1", "", text)
+    # filter[status] in the query of a web address is part of the address.
+    text = re.sub(r"(https?://[^\s?)]*)\?[^\s)]*", r"\1", text)
     head = re.match(r"---\n.*?\n---\n", text, flags=re.DOTALL)
     if head:  # drop remarks, and the brackets that make a list
         top = re.sub(r"(?m)^\s*#.*$", "", head.group(0))

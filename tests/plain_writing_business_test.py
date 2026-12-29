@@ -252,6 +252,7 @@ class Invoice(unittest.TestCase):
             ("Invoice for receipt printer installation", 0),
             ("Invoice and receipt printer", 0),
             ("Invoice / Receipt", 2),
+            ("Invoice / Receipt No. 123", 2),
             ("Invoice and Receipt for Consulting", 2),
             ("ใบแจ้งหนี้/ใบกำกับภาษี", 2),
         ):
@@ -379,6 +380,12 @@ class Templates(unittest.TestCase):
         code, result, _, _ = run(text + diagram)
         self.assertEqual(code, 0)
         self.assertGreaterEqual(result["outputs"][1]["check_score"], 85)
+        address = "\n[Log](https://example.com/log?filter[status]=done)\n"
+        self.assertEqual(run(text + address)[0], 0)
+        sample = "\nWe read `rows[index]`.\n\n```\nrows[index]\n```\n"
+        _, _, shown, _ = run(CASE.format(approved="") + sample)
+        word = shown.split("\nWORD\n")[1]
+        self.assertEqual(check_writing.check_text(word, "case-study").verdict, "ready")
         self.assertEqual(run(text + "\n~~~\ndeploy [options]\n~~~\n")[0], 0)
         self.assertEqual(run(text + "\nWe read `items[id]` first.\n")[0], 0)
         card = "\n```kpi\n[number] | Orders\n```\n"
