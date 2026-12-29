@@ -198,6 +198,25 @@ class BrandKitTest(unittest.TestCase):
         (self.root / "example-shop" / "kit.json").write_text("{", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "brand kit example-shop"):
             brand_kit.find("example-shop")
+        with self.assertRaisesRegex(ValueError, "brand kit example-shop"):
+            brand_kit.find("Example Shop")
+
+    def test_logo_files_are_read_before_use(self) -> None:
+        self.kit(logo=None)
+        with self.assertRaisesRegex(ValueError, "needs a logo"):
+            brand_kit.find("example-shop")
+        folder = self.kit()
+        (folder / "logo.png").write_bytes(b"not a picture")
+        with self.assertRaisesRegex(ValueError, "cannot read the size of logo_docx"):
+            brand_kit.find("example-shop")
+
+    def test_the_example_in_the_docstring_works(self) -> None:
+        text = (brand_kit.__doc__ or "").split("kit.json:\n", 1)[1]
+        data = json.JSONDecoder().raw_decode(text[text.index("{") :])[0]
+        for font in data["font_files"]:
+            (self.root / "_fonts" / Path(font["file"]).name).write_bytes(b"font")
+        self.kit(**data)
+        self.assertIsNotNone(brand_kit.find("example-shop"))
 
     def test_two_kits_with_one_name(self) -> None:
         self.kit("other-shop")

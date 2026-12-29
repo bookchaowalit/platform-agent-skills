@@ -72,8 +72,9 @@ python3 plain-writing/scripts/brand_kit.py          # the kits on this machine
 python3 plain-writing/scripts/brand_kit.py check    # exit 1 when one is broken
 ```
 
-Kits are folders with a `kit.json` in `~/.config/plain-writing/brands` (or the
-folders in `PLAIN_WRITING_BRANDS`). They are kept in a private repository, never
+Kits are folders with a `kit.json` in `~/.config/plain-writing/brands` (kept on
+this machine) or `~/.config/plain-writing/brands-shared` (a synced copy), or in
+the folders of `PLAIN_WRITING_BRANDS`. They are kept in a private repository, never
 here: they name clients and brands that must not be linked in public. The fields
 are listed at the top of `scripts/brand_kit.py`. Rules:
 

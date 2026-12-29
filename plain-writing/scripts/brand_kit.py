@@ -3,7 +3,8 @@
 
 A kit is a folder with a kit.json. Kits never live in this repository: they hold
 client marks and names that must not be linked in public. They are read from
-PLAIN_WRITING_BRANDS (a list of folders, like PATH) or ~/.config/plain-writing/brands.
+PLAIN_WRITING_BRANDS (a list of folders, like PATH), else ~/.config/plain-writing/brands
+and ~/.config/plain-writing/brands-shared.
 
     python3 brand_kit.py            # list the kits on this machine
     python3 brand_kit.py check      # check every kit; exit 1 when one is broken
@@ -19,7 +20,7 @@ kit.json:
       "logo_docx": "logo.png",
       "footer": "Example Shop · example.com",
       "body": ["Noto Sans Thai"],
-      "heading": ["Noto Serif Thai", "Noto Sans Thai"],
+      "heading": ["Noto Sans Thai"],
       "font_files": [
         {"family": "Noto Sans Thai", "file": "../_fonts/NotoSansThai-Regular.woff2", "weight": "400"},
         {"family": "Noto Sans Thai", "file": "../_fonts/NotoSansThai-Bold.woff2", "weight": "700"}
@@ -43,8 +44,14 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from image_files import logo_ratio
+
 ENV = "PLAIN_WRITING_BRANDS"
-DEFAULT_DIR = Path.home() / ".config" / "plain-writing" / "brands"
+# The first is for kits kept on this machine, the second for a copy synced from a repository.
+DEFAULT_DIRS = [
+    Path.home() / ".config" / "plain-writing" / name
+    for name in ("brands", "brands-shared")
+]
 KEYS = {
     "name",
     "aliases",
@@ -125,7 +132,7 @@ def roots() -> list[Path]:
     value = os.environ.get(ENV, "")
     if value:
         return [Path(p).expanduser() for p in value.split(os.pathsep) if p]
-    return [DEFAULT_DIR]
+    return list(DEFAULT_DIRS)
 
 
 def kit_folders() -> list[Path]:
@@ -163,6 +170,8 @@ def _file(folder: Path, value: str, types: tuple[str, ...], key: str) -> Path:
         raise ValueError(f"{key} must be one of {', '.join(types)}, got {value!r}")
     if not path.is_file():
         raise ValueError(f"{key} not found: {path}")
+    if types != tuple(FONT_TYPES) and logo_ratio(path) is None:
+        raise ValueError(f"cannot read the size of {key}: {value}")
     return path
 
 
@@ -220,6 +229,8 @@ def load(folder: Path) -> Kit:
                 f"{MIN_CONTRAST}); use the brand's darker colour"
             )
         logo, logo_docx = _text(data, "logo"), _text(data, "logo_docx")
+        if logo_docx and not logo:
+            raise ValueError("logo_docx needs a logo beside it")
         body = _families(data, "body")
         fonts = _fonts(folder, data)
         heading = _families(data, "heading") or body
@@ -246,21 +257,19 @@ def load(folder: Path) -> Kit:
         raise ValueError(f"brand kit {folder.name}: {exc}") from exc
 
 
-def _names_on_file(folder: Path) -> set[str]:
-    """The names a kit answers to, read loosely so a broken kit is still recognised."""
+def _names_on_file(folder: Path) -> set[str] | None:
+    """The names a kit answers to; None when its kit.json cannot be read."""
     names = {folder.name.casefold()}
     try:
         data = json.loads((folder / "kit.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return names
-    if isinstance(data, dict):
-        aliases = data.get("aliases")
-        for value in [
-            data.get("name"),
-            *(aliases if isinstance(aliases, list) else []),
-        ]:
-            if isinstance(value, str):
-                names.add(value.strip().casefold())
+        return None
+    if not isinstance(data, dict):
+        return None
+    aliases = data.get("aliases")
+    for value in [data.get("name"), *(aliases if isinstance(aliases, list) else [])]:
+        if isinstance(value, str):
+            names.add(value.strip().casefold())
     return names
 
 
@@ -269,11 +278,21 @@ def find(brand: str) -> Kit | None:
     wanted = brand.strip().casefold()
     if not wanted:
         return None
-    matches = [f for f in kit_folders() if wanted in _names_on_file(f)]
+    matches, unread = [], []
+    for folder in kit_folders():
+        names = _names_on_file(folder)
+        if names is None:
+            unread.append(folder)
+        if wanted in (names or {folder.name.casefold()}):
+            matches.append(folder)
     if len(matches) > 1:
         ids = ", ".join(f.name for f in matches)
         raise ValueError(f"brand {brand!r} matches more than one kit: {ids}")
-    return load(matches[0]) if matches else None
+    if matches:
+        return load(matches[0])
+    if unread:  # this could be the brand that was asked for
+        load(unread[0])
+    return None
 
 
 def check() -> tuple[list[Kit], list[str]]:
