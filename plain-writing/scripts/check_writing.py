@@ -54,7 +54,10 @@ OUTWARD_TYPES = {
 FIELD_TYPES = ("invoice", "contract", "case-study")
 # A [field] to fill in. [x] is a ticked box, [1] a source, [words](link) a link and
 # \[words\] plain text.
-FIELD = re.compile(r"(?<!\\)\[(?!(?:[ xX]|\d{1,3})\])[^\]\n]+\](?!\()")
+FIELD = re.compile(
+    r"(?<!\\)\[(?!(?:[ xX]|\d{1,3})\])[^\]\n]+\](?!\()"
+    r"|(?<![A-Za-z])(?:TODO|TBD)(?![A-Za-z])|\{\{[^}\n]+\}\}"
+)
 THAI_CHAR = re.compile(r"[฀-๿]")
 LATIN_WORD = re.compile(r"[A-Za-z][A-Za-z'\u2019-]*")
 EMOJI = re.compile("[\U0001f300-\U0001faff☀-➿⭐✅❌]")
@@ -448,7 +451,9 @@ SHAPES: dict[str, dict[str, list[str]]] = {
         "work": ["what we did", "solution", "work", "สิ่งที่ทำ", "วิธีแก้", "วิธีทำ"],
         "result": ["result", "outcome", "ผล"],
         "evidence": [
-            "source",
+            "sources",
+            "source of",
+            "data source",
             "numbers come from",
             "evidence",
             "measured",
@@ -819,7 +824,9 @@ def check_english(
 
 def _sections_missing(headings: list[Line], shape: dict[str, list[str]]) -> list[str]:
     """Sections left over when every heading stands for one section only."""
-    names = [re.sub(r"open[- ]source|resources?", "", h.text.lower()) for h in headings]
+    # "Source" alone is where the numbers come from; "Source code", "Resources" are not.
+    names = [re.sub(r"resources?", "", h.text.lower()) for h in headings]
+    names = ["sources" if name.strip(" :") == "source" else name for name in names]
     fits = {
         group: [i for i, name in enumerate(names) if any(k in name for k in keys)]
         for group, keys in shape.items()
@@ -1097,7 +1104,7 @@ def check_fields(text: str, findings: list[Finding], doc_type: str) -> None:
                 "placeholder",
                 "high",
                 1,
-                f"ยังมีช่องในวงเล็บเหลี่ยมที่ไม่ได้กรอก {len(left)} ช่อง",
+                f"ยังมีช่องที่ไม่ได้กรอก {len(left)} ช่อง",
                 "กรอกข้อมูลจริงให้ครบ หรือลบบรรทัดที่ไม่ใช้ ถ้าเป็นข้อความจริงให้เขียน \\[ และ \\]",
                 ", ".join(left[:3])[:90],
             )

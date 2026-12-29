@@ -133,6 +133,10 @@ class Sums(unittest.TestCase):
         self.assertEqual(bill("Work | .5 hours | 100").due, Decimal("50.00"))
         self.assertEqual(bill("Work | 2 | .50").due, Decimal("1.00"))
 
+    def test_a_currency_that_does_not_exist_is_refused(self) -> None:
+        with self.assertRaisesRegex(ValueError, "ISO code"):
+            bill("currency: TBH\nWork | 1 | 100")
+
     def test_withholding_after_a_deposit_keeps_the_last_cent(self) -> None:
         result = bill("paid: 3067.50\nwithholding: 3\nWork | 1 | 3,100")
         self.assertIn(("Withholding tax 3%", "-0.98"), result.totals)
@@ -429,6 +433,16 @@ class Templates(unittest.TestCase):
         self.assertIn("![](picture)", word)
         self.assertEqual(check_writing.check_text(word, "case-study").verdict, "ready")
 
+    def test_words_that_mean_not_yet_block_an_invoice(self) -> None:
+        for word in ("TBD", "TODO", "{{account}}"):
+            with self.subTest(word=word):
+                for text in (
+                    invoice(f"Work {word} | 1 | 100"),
+                    invoice(extra=f"note: {word}\n"),
+                ):
+                    report = check_writing.check_text(text, "invoice")
+                    self.assertEqual(report.verdict, "revise")
+
     def test_real_brackets_can_be_written(self) -> None:
         text = CASE.format(approved="") + "\n> \\[The list\\] saves us an hour.\n"
         code, _, shown, _ = run(text)
@@ -458,7 +472,7 @@ class Templates(unittest.TestCase):
         empty = text.split("The shop's own packing log")[0]
         self.assertEqual(run(empty)[0], 1)
         self.assertEqual(run(empty + "---\n")[0], 1)
-        for title in ("Open-source tools", "Resources"):
+        for title in ("Open-source tools", "Resources", "Source code"):
             other = text.replace("Where the numbers come from", title)
             self.assertEqual(run(other)[0], 1)
         self.assertEqual(run(empty + "```kpi\n1 | log\n```\n")[0], 0)

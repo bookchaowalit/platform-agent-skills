@@ -21,7 +21,19 @@ from check_writing import FIELD as LEFTOVER
 from doc_model import Block, Document, Heading, Items, Paragraph, Span, Table
 
 TYPES = ("invoice", "contract", "case-study")
-# ISO 4217 currencies without cents, then those with three and four decimals.
+# ISO 4217: the codes in use, so a typo such as TBH stops the export.
+CODES = """
+AED AFN ALL AMD AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP
+BYN BZD CAD CDF CHF CLF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD
+FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY
+KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP
+MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR
+RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SVC SYP SZL THB TJS TMT
+TND TOP TRY TTD TWD TZS UAH UGX USD UYI UYU UYW UZS VED VES VND VUV WST XAF XCD XCG XOF
+XPF YER ZAR ZMW ZWG
+"""
+CURRENCIES = set(re.findall(r"\w+", CODES))
+# Currencies without cents, then those with three and four decimals.
 WHOLE = "BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX UYI VND VUV XAF XOF XPF"
 DECIMALS = dict.fromkeys(re.findall(r"\w+", WHOLE), 0)
 DECIMALS |= dict.fromkeys(("BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"), 3)
@@ -177,8 +189,10 @@ def bill(block: Items, lang: str) -> Bill:
     words = LABELS[lang]
     settings = block.settings
     currency = settings.get("currency", "THB").upper()
-    if not re.fullmatch(r"[A-Z]{3}", currency) and not LEFTOVER.search(currency):
-        raise ValueError(f"items: currency must be a code like THB, got {currency!r}")
+    if currency not in CURRENCIES and not LEFTOVER.search(currency):
+        raise ValueError(
+            f"items: currency must be an ISO code like THB, got {currency!r}"
+        )
     cent = Decimal(1).scaleb(-DECIMALS.get(currency, 2))
 
     def money(value: Decimal) -> Decimal:
