@@ -855,6 +855,16 @@ def check_english(
             )
 
 
+def _names(keys: list[str], heading: str) -> bool:
+    """English keys are whole words: "Feedback" is not a fee, "Spending" not an ending."""
+    return any(
+        re.search(rf"(?<![a-z]){re.escape(key)}(?:e?s|ity)?(?![a-z])", heading)
+        if key.isascii()
+        else key in heading
+        for key in keys
+    )
+
+
 def _section_name(heading: str) -> str:
     # "Source and dates" says where the numbers come from; "Source code" does not.
     alone = r"(?<![\w-])source(?![\w-]|\s+(?:code|files?|repo\w*|control|tree|language|materials?)\b)"
@@ -866,7 +876,7 @@ def _sections_missing(headings: list[Line], shape: dict[str, list[str]]) -> list
     """Sections left over when every heading stands for one section only."""
     names = [_section_name(h.text) for h in headings]
     fits = {
-        group: [i for i, name in enumerate(names) if any(k in name for k in keys)]
+        group: [i for i, name in enumerate(names) if _names(keys, name)]
         for group, keys in shape.items()
     }
     taken: dict[int, str] = {}
@@ -1007,7 +1017,9 @@ def check_shape(lines: list[Line], findings: list[Finding], doc_type: str) -> No
             continue  # the title names the document, it is not one of its sections
         title = line.text.lower().strip()
         for group, keys in shape.items():
-            if group not in found and any(key in title for key in keys):
+            whole = doc_type == "contract"
+            here = _names(keys, title) if whole else any(k in title for k in keys)
+            if group not in found and here:
                 found[group] = position
     missing = [group for group in shape if group not in found]
     if doc_type == "case-study":
@@ -1083,7 +1095,9 @@ def check_ready(lines: list[Line], findings: list[Finding], doc_type: str) -> No
         )
 
 
-TAG_OR_RULE = re.compile(r"[-*_|\s]|</?[A-Za-z][\w-]*(?=[\s/>])[^>]*>")
+TAG_OR_RULE = re.compile(
+    r"^\s*\d+[.)]\s*$|[-+*_|>\s]|</?[A-Za-z][\w-]*(?=[\s/>])[^>]*>"
+)
 
 
 def _own_words(fence: re.Match[str]) -> str:
@@ -1104,7 +1118,7 @@ def _field_in_code(span: re.Match[str]) -> str:
 def _groups(heading: str, doc_type: str) -> set[str]:
     shape = SHAPES.get(doc_type, {}) if doc_type == "case-study" else {}
     name = _section_name(heading)
-    return {group for group, keys in shape.items() if any(k in name for k in keys)}
+    return {group for group, keys in shape.items() if _names(keys, name)}
 
 
 def check_empty_sections(text: str, findings: list[Finding], doc_type: str) -> None:

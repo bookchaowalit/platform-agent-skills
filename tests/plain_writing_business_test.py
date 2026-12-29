@@ -410,6 +410,8 @@ class Gates(unittest.TestCase):
             "Governing law and disputes", "Applicable Law and Jurisdiction"
         )
         self.assertEqual(run(law)[0], 0)
+        talk = text.replace("Fees and payment", "Feedback")
+        self.assertEqual(run(talk)[0], 1)
         half = text.replace('legal_reviewed_on: ""', "legal_reviewed_on: 2020-01-04")
         self.assertIn("No legal review yet", run(half)[2])
         for who in ("รอน", "ทนาย ก"):
@@ -596,7 +598,7 @@ class Templates(unittest.TestCase):
         text = CASE.format(approved="")
         empty = text.split("The shop's own packing log")[0]
         self.assertEqual(run(empty)[0], 1)
-        for nothing in ("---", "<BR>", '<br class="x">', "<p></p>"):
+        for nothing in ("---", ">", "1.", "+", "<BR>", '<br class="x">', "<p></p>"):
             self.assertEqual(run(empty + nothing + "\n")[0], 1, nothing)
         self.assertEqual(run(empty + "<https://example.com/log>\n")[0], 0)
         nested = text.replace("Packing now takes one hour.\n", "")
