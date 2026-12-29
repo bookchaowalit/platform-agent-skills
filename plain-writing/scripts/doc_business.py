@@ -28,7 +28,7 @@ DECIMALS |= dict.fromkeys(("BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"), 3)
 NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
 # A number, then a unit without digits. "1 000", "1/2", "2 x 3", "1e3", "50%", "3k" and
 # "2 hours 30 minutes" are more than one plain number.
-QUANTITY = re.compile(r"([\d,.]+)(?:(?![kKmM]\b)\s*(?:[^\W\d_]|\()\D*)?")
+QUANTITY = re.compile(r"([\d,.]+)(?:(?!\s*[kKM]\b|m\b)\s*(?:[^\W\d_]|\()\D*)?")
 TAX_PAPER = re.compile(r"ใบกำกับภาษี|ใบเสร็จ|\btax invoice\b|\breceipt\b", re.IGNORECASE)
 YES = {"yes", "true", "1"}
 SCALARS = ("title", "doc_id", "date", "due", "vat_registered")

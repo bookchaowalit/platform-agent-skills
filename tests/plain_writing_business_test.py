@@ -169,6 +169,7 @@ class Sums(unittest.TestCase):
             "Work | 1e3 units | 100",
             "Work | 2E+3 | 100",
             "Work | 3k | 100",
+            "Work | 3 K | 100",
             "Work | 1 | 1,00",
             "Work | 1",
             "vat: 107\nWork | 1 | 100",
@@ -358,6 +359,12 @@ class Templates(unittest.TestCase):
         code, _, shown, _ = run(text)
         self.assertEqual(code, 0)
         self.assertIn("[The list] saves", shown)
+        quote = text.replace("The list", "company name")
+        self.assertEqual(run(quote)[0], 0)
+        diagram = "\n```mermaid\nflowchart LR\nA[Checkout] --> B[Payment]\n```\n"
+        self.assertEqual(run(text + diagram)[0], 0)
+        card = "\n```kpi\n[number] | Orders\n```\n"
+        self.assertEqual(run(text + diagram + card)[0], 1)
 
     def test_one_heading_is_one_section_of_a_case_study(self) -> None:
         text = CASE.format(approved="").replace(

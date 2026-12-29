@@ -972,6 +972,8 @@ def check_ready(lines: list[Line], findings: list[Finding], doc_type: str) -> No
     count = 0
     for line in lines:
         for match in PLACEHOLDER.finditer(line.text):
+            if line.text[: match.start()].endswith("\\"):
+                continue  # \[words\] are meant to stand there
             if count < 10:
                 findings.append(
                     Finding(
@@ -996,11 +998,17 @@ def check_ready(lines: list[Line], findings: list[Finding], doc_type: str) -> No
         )
 
 
+def _own_words(fence: re.Match[str]) -> str:
+    return fence.group(2) if fence.group(1) in ("items", "kpi", "chart") else ""
+
+
 def check_fields(text: str, findings: list[Finding], doc_type: str) -> None:
     """Every [field] in a document that carries money or a promise, settings included."""
     if doc_type not in FIELD_TYPES:
         return
     text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+    # Code and diagrams use brackets of their own; cards, charts and bills do not.
+    text = re.sub(r"(?ms)^```(\w*)[^\n]*\n(.*?)^```\s*$", _own_words, text)
     head = re.match(r"---\n.*?\n---\n", text, flags=re.DOTALL)
     if head:  # drop remarks, and the brackets that make a list
         top = re.sub(r"(?m)^\s*#.*$", "", head.group(0))
