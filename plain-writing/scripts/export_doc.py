@@ -1682,18 +1682,17 @@ def export(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
         "brand_kit": opts.kit.id if opts.kit else None,
         "outputs": [],
     }
+    pictures: list[Image] = []
     if opts.layout in doc_business.TYPES:
         doc_business.validate(
             doc, doc.blocks, opts.layout, opts.lang, opts.check_type == "template"
         )
-        pictures = [block for block in doc.blocks if isinstance(block, Image)]
-        for block in pictures if opts.check_type != "template" else []:
+        if opts.check_type != "template":
+            pictures = [block for block in doc.blocks if isinstance(block, Image)]
+        for block in pictures:
             path = image_path(block, source.parent)
-            if not path:
-                raise ValueError(f"picture not found: {block.src}")
-            data = path.read_bytes()
-            if not data or ("docx" in args.to.lower() and not image_size(data)):
-                raise ValueError(f"picture is not a PNG or JPEG for Word: {block.src}")
+            if not path or not path.stat().st_size:
+                raise ValueError(f"picture not found or empty: {block.src}")
     report = check_writing.check_text(text, opts.check_type, str(source))
     check_visual_words(doc, report, opts.check_type)
     result["check"] = {
@@ -1718,6 +1717,10 @@ def export(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
         target = out_dir / f"{stem}.{fmt}"
         try:
             if fmt == "docx":
+                for block in pictures:
+                    path = image_path(block, source.parent)
+                    if not path or not image_size(path.read_bytes()):
+                        raise RuntimeError(f"Word needs a PNG or JPEG: {block.src}")
                 write_docx(prepared, target)
                 recheck = check_writing.check_text(
                     check_writing.read_docx(target), opts.check_type, str(target)

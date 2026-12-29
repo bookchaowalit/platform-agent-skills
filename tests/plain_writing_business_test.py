@@ -235,6 +235,12 @@ class Invoice(unittest.TestCase):
             self.assertIn(text, word)
         self.assertIn("Site &amp; shop", page)
 
+    def test_a_size_in_angle_brackets_is_kept(self) -> None:
+        for size in ("XL", "S", "blue"):
+            _, _, shown, _ = run(invoice(f"T-shirt <{size}> | 1 | 100"))
+            self.assertIn(f"T-shirt &lt;{size}&gt;", shown)
+            self.assertIn(f"T-shirt <{size}>", shown.split("\nWORD\n")[1])
+
     def test_an_address_in_a_line_is_kept(self) -> None:
         _, _, shown, _ = run(invoice("Mailbox <billing@example.com> | 1 | 100"))
         self.assertEqual(shown.count("Mailbox billing@example.com"), 2)
@@ -457,10 +463,10 @@ class Templates(unittest.TestCase):
             source.with_name("log.svg").write_text(drawing, encoding="utf-8")
             source.write_text(text + "![](log.svg)\n", encoding="utf-8")
             with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
-                code = export_doc.main([str(source), "--to", "docx"])
-                code_pdf = export_doc.main([str(source), "--to", "html"])
-        self.assertEqual(code, 2)
-        self.assertEqual(code_pdf, 0)
+                code = export_doc.main([str(source), "--to", "html,docx"])
+                code_page = export_doc.main([str(source), "--to", "html"])
+            self.assertTrue(source.with_suffix(".html").is_file())
+        self.assertEqual((code, code_page), (3, 0))
         self.assertIn("![](picture)", word)
         self.assertEqual(check_writing.check_text(word, "case-study").verdict, "ready")
 
