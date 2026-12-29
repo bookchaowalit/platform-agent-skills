@@ -492,9 +492,9 @@ def read_docx(path: Path) -> str:
         for table in root.iter(f"{{{ns['w']}}}tbl")
         if table.find("w:tr/w:trPr/w:tblHeader", ns) is not None
         and not any(
-            (node.text or "").strip()
+            row.find(".//w:drawing", ns) is not None
+            or "".join(node.text or "" for node in row.iter(f"{{{ns['w']}}}t")).strip()
             for row in table.findall("w:tr", ns)[1:]
-            for node in row.iter(f"{{{ns['w']}}}t")
         )
         for para in table.iter(f"{{{ns['w']}}}p")
     }
@@ -855,9 +855,11 @@ def check_english(
 def _sections_missing(headings: list[Line], shape: dict[str, list[str]]) -> list[str]:
     """Sections left over when every heading stands for one section only."""
     # "Source and dates" says where the numbers come from; "Source code" does not.
-    names = [re.sub(r"resources?|[*_`]", "", h.text.lower()) for h in headings]
-    alone = r"^([\d.\s]*)source(?![\w-]|\s+(?:code|files?|repo\w*|control|tree|language|materials?)\b)"
-    names = [re.sub(alone, r"\1sources", name) for name in names]
+    names = [
+        re.sub(r"resources?|open[- ]source|[*_`]", "", h.text.lower()) for h in headings
+    ]
+    alone = r"(?<![\w-])source(?![\w-]|\s+(?:code|files?|repo\w*|control|tree|language|materials?)\b)"
+    names = [re.sub(alone, "sources", name) for name in names]
     fits = {
         group: [i for i, name in enumerate(names) if any(k in name for k in keys)]
         for group, keys in shape.items()

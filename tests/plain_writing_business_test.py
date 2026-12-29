@@ -163,6 +163,7 @@ class Sums(unittest.TestCase):
             "3 half-days",
             "3 พันธุ์",
             "3 สร้อย",
+            "3m/s",
         ):
             with self.subTest(quantity=quantity):
                 self.assertEqual(bill(f"Work | {quantity} | 10").due, Decimal("30.00"))
@@ -380,8 +381,10 @@ class Gates(unittest.TestCase):
         self.assertEqual(run(law)[0], 0)
         half = text.replace('legal_reviewed_on: ""', "legal_reviewed_on: 2020-01-04")
         self.assertIn("No legal review yet", run(half)[2])
-        whole = half.replace('legal_reviewed_by: ""', "legal_reviewed_by: ทนาย ก")
-        code, _, shown, _ = run(whole)
+        for who in ("รอน", "ทนาย ก"):
+            whole = half.replace('legal_reviewed_by: ""', f"legal_reviewed_by: {who}")
+            code, _, shown, _ = run(whole)
+            self.assertNotIn("No legal review yet", shown)
         self.assertEqual(code, 0)
         self.assertNotIn("Draft for review", shown)
         code, _, _, err = run(text.split("# Service Agreement")[0])
@@ -505,13 +508,14 @@ class Templates(unittest.TestCase):
             end = page.index("</w:tr>", start) + len("</w:tr>")
             blank = re.sub(r"(<w:t[ >][^<]*>|<w:t>)[^<]*", r"\1", page[start:end])
             words = [check_writing.read_docx(full)]
-            for row in ("", blank):  # the row deleted, then only its words
+            shot = blank.replace("</w:p>", "<w:r><w:drawing/></w:r></w:p>", 1)
+            for row in ("", blank, shot):  # deleted, only its words, a picture instead
                 cut = Path(folder) / "cut.docx"
                 with zipfile.ZipFile(cut, "w") as new:
                     new.writestr("word/document.xml", page[:start] + row + page[end:])
                 words.append(check_writing.read_docx(cut))
         found = [check_writing.check_text(w, "case-study").verdict for w in words]
-        self.assertEqual(found, ["ready", "revise", "revise"])
+        self.assertEqual(found, ["ready", "revise", "revise", "ready"])
 
     def test_real_brackets_can_be_written(self) -> None:
         text = CASE.format(approved="") + "\n> \\[The list\\] saves us an hour.\n"
@@ -541,6 +545,8 @@ class Templates(unittest.TestCase):
         self.assertEqual(run(text + "\nUse order `[PO number]` here.\n")[0], 1)
         spans = "\nUse `[0]` first. Ask [contact] to check `packing.csv`.\n"
         self.assertEqual(run(text + spans)[0], 1)
+        for tag in ("<BR>", '<br class="x">'):
+            self.assertNotIn("&lt;", run(text + f"\nOne{tag}two\n")[2])
         for tag in ("DIV", "address", "time"):
             self.assertNotIn(f"&lt;{tag}", run(text + f"\n<{tag}>Notes</{tag}>\n")[2])
         card = "\n```kpi\n[number] | Orders\n```\n"
@@ -562,6 +568,7 @@ class Templates(unittest.TestCase):
             "**Source**",
             "Source \u2014 logs",
             "Source and dates",
+            "Packing log source",
             "แหล่งข้อมูล",
         ):
             named = text.replace("Where the numbers come from", title)

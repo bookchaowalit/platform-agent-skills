@@ -43,11 +43,11 @@ NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+")
 # "2 hours 30 minutes" are more than one plain number.
 COUNTS = r"(?:half|quarter|dozen|hundred|thousand|million)(?![\w-])|ครึ่ง|โหล|(?<!ส)ร้อย|พัน(?!ธ)|หมื่น|แสน|ล้าน"
 QUANTITY = re.compile(
-    rf"([\d,.]+)(?:(?!\s*[kKM]\b|m\b|(?i:.*(?:{COUNTS})))\s*(?:[^\W\d_]|\()[^\s\d]*)?"
+    rf"([\d,.]+)(?:(?!\s*[kKM](?![\w/])|m(?![\w/])|(?i:.*(?:{COUNTS})))\s*(?:[^\W\d_]|\()[^\s\d]*)?"
 )
 # Words for an answer that is not there yet.
 NOBODY = re.compile(
-    r"(?i)\W*(?:n\W?a|none|no|yes|no ?one|nobody|unknown|pending|tb[acd]|not yet|ไม่มี.*|ยังไม่.*|รอ.*)\W*"
+    r"(?i)\W*(?:n\W?a|none|no|yes|no ?one|nobody|unknown|pending|tb[acd]|not yet|ไม่มี.*|ยังไม่.*|รอ(?:\s|ลูกค้า|ทนาย|ตรวจ|ตอบ|คำตอบ|อนุมัติ|ยืนยัน|ผล).*|รอ)\W*"
 )
 # Nothing else: a tax invoice or a receipt has its own legal form.
 INVOICE_TITLES = ("invoice", "ใบแจ้งหนี้", "ใบแจ้งหนี้ / invoice", "invoice / ใบแจ้งหนี้")
