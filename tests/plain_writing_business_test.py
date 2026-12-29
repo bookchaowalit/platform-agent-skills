@@ -243,8 +243,9 @@ class Invoice(unittest.TestCase):
             self.assertIn(f"T-shirt <{size}>", shown.split("\nWORD\n")[1])
 
     def test_a_tag_in_a_line_is_never_dropped_in_silence(self) -> None:
-        code, _, _, err = run(invoice("T-shirt <small> | 1 | 100"))
-        self.assertEqual((code, "<small>" in err), (2, True))
+        for words in ("T-shirt <small>", "**T-shirt <small>**"):
+            code, _, _, err = run(invoice(f"{words} | 1 | 100"))
+            self.assertEqual((code, "<small>" in err), (2, True))
         _, _, shown, _ = run(invoice("T-shirt \\<small\\> | 1 | 100"))
         self.assertIn("T-shirt &lt;small&gt;", shown)
 
@@ -573,6 +574,22 @@ class Templates(unittest.TestCase):
         blank = (TEMPLATES / "case-study.en.md").read_text(encoding="utf-8")
         word = run(blank)[2].split("\nWORD\n")[1]
         self.assertEqual(check_writing.check_text(word, "case-study").verdict, "revise")
+
+    def test_a_field_forced_through_is_still_found_in_word(self) -> None:
+        text = CASE.format(approved="") + "\nAsk [contact] about it.\n"
+        code, _, shown, _ = run(text, "--force")
+        self.assertEqual(code, 0)
+        word = shown.split("\nWORD\n")[1]
+        self.assertEqual(check_writing.check_text(word, "case-study").verdict, "revise")
+
+    def test_signature_boxes_are_not_the_words_of_a_clause(self) -> None:
+        text = CASE.format(approved="").replace(
+            "---\n", "---\nsignoff: [Client, Us]\n", 1
+        )
+        code, _, shown, _ = run(text)
+        page, word = shown.split("\nWORD\n")
+        self.assertEqual((code, page.count('class="sig"')), (0, 2))
+        self.assertNotIn("......", word)
 
     def test_one_heading_is_one_section_of_a_case_study(self) -> None:
         text = CASE.format(approved="").replace(

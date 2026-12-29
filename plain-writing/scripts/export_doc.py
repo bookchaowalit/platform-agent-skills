@@ -160,6 +160,7 @@ class Options:
     kit: brand_kit.Kit | None = None
     logo_docx: Path | None = None
     accent: str = ""
+    fields_left: bool = False  # exported with --force while a [field] is still open
 
     def font_stack(self, part: str = "body") -> str:
         """The kit's fonts first, then the ones every document falls back to."""
@@ -765,7 +766,9 @@ class DocxWriter:
                     pieces.append("<w:tab/>")
                 # A bracket in a finished document is text, not a field to fill in.
                 # On its own in the run it looks the same, and read_docx() can tell.
-                final = self.p.opts.check_type != "template"
+                final = (
+                    self.p.opts.check_type != "template" and not self.p.opts.fields_left
+                )
                 parts = re.split(r"(\[)", chunk) if final else [chunk]
                 pieces += [
                     f'<w:t xml:space="preserve">{x(part)}</w:t>'
@@ -1226,7 +1229,7 @@ class DocxWriter:
         return (
             self.para("", "Spacer", "<w:keepNext/>")
             + f'<w:tbl><w:tblPr><w:tblW w:w="{half * 2}" w:type="dxa"/><w:tblBorders>{nil}</w:tblBorders>'
-            '<w:tblLayout w:type="fixed"/></w:tblPr>'
+            f'<w:tblLayout w:type="fixed"/><w:tblCaption w:val="{check_writing.SIGNATURES}"/></w:tblPr>'
             f'<w:tblGrid><w:gridCol w:w="{half}"/><w:gridCol w:w="{half}"/></w:tblGrid>{rows}</w:tbl>'
             + self.para("", "Spacer")
         )
@@ -1707,6 +1710,7 @@ def export(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
     if high and not args.force:
         result["blocked"] = True
         return 1, result
+    opts.fields_left = any(f.rule == "placeholder" for f in high)
     prepared = prepare(doc, opts)
     out_dir = Path(args.out) if args.out else source.parent
     out_dir.mkdir(parents=True, exist_ok=True)

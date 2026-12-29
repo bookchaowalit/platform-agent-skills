@@ -479,6 +479,9 @@ NO_HEADINGS = {"email", "post"}
 CODE_LOOK = ("Courier New", "EEF1F5")
 
 
+SIGNATURES = "signatures"  # the name of the signature table in a Word file
+
+
 def read_docx(path: Path) -> str:
     ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
     with zipfile.ZipFile(path) as archive:
@@ -495,7 +498,16 @@ def read_docx(path: Path) -> str:
         )
         for para in table.iter(f"{{{ns['w']}}}p")
     }
+    signed = {
+        para
+        for table in root.iter(f"{{{ns['w']}}}tbl")
+        for name in table.findall("w:tblPr/w:tblCaption", ns)
+        if name.get(f"{{{ns['w']}}}val") == SIGNATURES
+        for para in table.iter(f"{{{ns['w']}}}p")
+    }
     for para in root.iter(f"{{{ns['w']}}}p"):
+        if para in signed:
+            continue  # boxes to sign in are no part of the text
         text = ""
         for run in para.iter(f"{{{ns['w']}}}r"):
             texts = [node.text or "" for node in run.iter(f"{{{ns['w']}}}t")]
