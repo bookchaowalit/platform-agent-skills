@@ -182,6 +182,12 @@ class ParseTests(unittest.TestCase):
             block = doc_model.parse_chart(text)
             self.assertIn("Jan", doc_charts.chart_html(block, "#1f4e79", LABELS))
 
+    def test_split_letters_are_as_wide_as_whole_ones(self) -> None:
+        split = unicodedata.normalize("NFD", "한글")
+        self.assertEqual(
+            doc_charts.text_width(split, 10), doc_charts.text_width("한글", 10)
+        )
+
     def test_full_width_names_that_cannot_fit_are_refused(self) -> None:
         rows = ["| 東京都千代田区 | 1 |" for _ in range(12)]
         block = doc_model.parse_chart(
@@ -382,7 +388,12 @@ class LayoutTests(ExportTests):
 
 class FileTests(unittest.TestCase):
     def test_words_on_a_painted_page_count(self) -> None:
-        for text, expected in ((b"BT (Quarterly report) Tj ET", False), (b"", True)):
+        for text, expected in (
+            (b"BT (Quarterly report) Tj ET", False),
+            (b"BT (100% done) Tj ET", False),
+            (b"% (Quarterly report) Tj", True),
+            (b"", True),
+        ):
             data = (
                 b"%PDF-1.7\n1 0 obj\n<</Type /Page /Contents 2 0 R>>\nendobj\n"
                 b"2 0 obj\n<<>>stream\n0.9 g 0 0 612 792 re f\n"

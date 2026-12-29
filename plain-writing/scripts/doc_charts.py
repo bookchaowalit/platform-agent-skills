@@ -31,7 +31,7 @@ def text_width(text: str, size: float) -> float:
     On the wide side, so a wider fallback font still fits.
     """
     width = 0.0
-    for ch in text:
+    for ch in unicodedata.normalize("NFC", text):
         if unicodedata.category(ch) in ("Mn", "Me", "Cf"):
             continue
         # Chinese, Japanese and Korean letters fill a full square

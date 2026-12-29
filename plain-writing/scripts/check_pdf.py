@@ -279,6 +279,10 @@ def loose_fonts(objects: dict[int, bytes]) -> set[str]:
 def _glyphs(content: bytes) -> int:
     """Count printed characters: <0047> Tj, (abc) Tj and arrays of both."""
     total = 0
+    # a comment runs from % to the end of the line, but not inside (text)
+    content = re.sub(
+        rb"(\((?:\\.|[^\\()])*\))|%[^\r\n]*", lambda m: m.group(1) or b"", content
+    )
     for shown in re.findall(
         rb"((?:<[0-9A-Fa-f\s]*>|\((?:\\.|[^\\()])*\)|\[[^\]]*\]))\s*T[jJ]", content
     ):
