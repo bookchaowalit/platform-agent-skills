@@ -1119,7 +1119,9 @@ def check_fields(text: str, findings: list[Finding], doc_type: str) -> None:
         top = re.sub(r"(?m)^\s*#.*$", "", head.group(0))
         top = re.sub(r"(?m)^([\w-]+\s*:\s*)\[(.*)\]\s*$", r"\1\2", top)
         text = text[head.end() :]
-    text = top + re.sub(r"(`+)[^\n]+?\1", "", text)  # settings show no `code`
+    text = top + re.sub(
+        r"(`+)(?!\s*\[)[^\n]+?\1", "", text
+    )  # `[x]` is a field, `a[x]` not
     left = FIELD.findall(ESCAPED.sub("", text))
     if left:
         findings.append(

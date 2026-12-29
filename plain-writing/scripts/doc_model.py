@@ -229,7 +229,7 @@ def parse_frontmatter(text: str) -> tuple[dict[str, str | list[str]], str]:
 
 # --- Inline --------------------------------------------------------------------
 
-# Tags left out of the page. Anything else, such as <XL> or <S>, is the writer's own words.
+# Tags left out of the page. Anything else, such as <XL>, is the writer's own words.
 HTML_TAGS = (
     "a|abbr|b|big|blockquote|center|cite|code|dd|del|details|div|dl|dt|em|figure|figcaption|font"
     "|h[1-6]|hr|i|img|ins|kbd|li|mark|ol|p|picture|pre|q|s|samp|section|small|source|span|strike"
@@ -246,7 +246,7 @@ INLINE = re.compile(
     r"|~~(?P<strike>.+?)~~"
     r"|(?P<br><br\s*/?>)"
     r"|\\(?P<esc>[\\`*_{}\[\]()#+\-.!|~<>])"
-    rf"|(?P<html></?(?:{HTML_TAGS})(?=[\s/>])[^>]*>)"
+    rf"|(?P<html></?(?i:{HTML_TAGS})(?=[\s/>])[^>]*>)"
 )
 
 

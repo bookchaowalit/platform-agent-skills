@@ -237,7 +237,7 @@ class Invoice(unittest.TestCase):
         self.assertIn("Site &amp; shop", page)
 
     def test_a_size_in_angle_brackets_is_kept(self) -> None:
-        for size in ("XL", "S", "blue"):
+        for size in ("XL", "blue"):
             _, _, shown, _ = run(invoice(f"T-shirt <{size}> | 1 | 100"))
             self.assertIn(f"T-shirt &lt;{size}&gt;", shown)
             self.assertIn(f"T-shirt <{size}>", shown.split("\nWORD\n")[1])
@@ -535,6 +535,8 @@ class Templates(unittest.TestCase):
         self.assertEqual(check_writing.check_text(word, "case-study").verdict, "ready")
         self.assertEqual(run(text + "\n~~~\ndeploy [options]\n~~~\n")[0], 0)
         self.assertEqual(run(text + "\nWe read `items[id]` first.\n")[0], 0)
+        self.assertEqual(run(text + "\nUse order `[PO number]` here.\n")[0], 1)
+        self.assertNotIn("DIV", run(text + "\n<DIV>Notes</DIV>\n")[2])
         card = "\n```kpi\n[number] | Orders\n```\n"
         self.assertEqual(run(text + diagram + card)[0], 1)
 
