@@ -857,14 +857,16 @@ def check_english(
             )
 
 
+def _section_name(heading: str) -> str:
+    # "Source and dates" says where the numbers come from; "Source code" does not.
+    alone = r"(?<![\w-])source(?![\w-]|\s+(?:code|files?|repo\w*|control|tree|language|materials?)\b)"
+    name = re.sub(r"resources?|open[- ]source|[*_`]", "", heading.lower())
+    return re.sub(alone, "sources", name)
+
+
 def _sections_missing(headings: list[Line], shape: dict[str, list[str]]) -> list[str]:
     """Sections left over when every heading stands for one section only."""
-    # "Source and dates" says where the numbers come from; "Source code" does not.
-    names = [
-        re.sub(r"resources?|open[- ]source|[*_`]", "", h.text.lower()) for h in headings
-    ]
-    alone = r"(?<![\w-])source(?![\w-]|\s+(?:code|files?|repo\w*|control|tree|language|materials?)\b)"
-    names = [re.sub(alone, "sources", name) for name in names]
+    names = [_section_name(h.text) for h in headings]
     fits = {
         group: [i for i, name in enumerate(names) if any(k in name for k in keys)]
         for group, keys in shape.items()
@@ -1085,7 +1087,7 @@ def check_ready(lines: list[Line], findings: list[Finding], doc_type: str) -> No
 
 def _own_words(fence: re.Match[str]) -> str:
     ours = fence.group(2) in ("items", "kpi", "chart")
-    return fence.group(3).replace("`", "") if ours else ""  # a `[field]` is one too
+    return fence.group(3) if ours else ""
 
 
 def _field_in_code(span: re.Match[str]) -> str:
@@ -1096,7 +1098,7 @@ def _field_in_code(span: re.Match[str]) -> str:
 
 def _groups(heading: str, doc_type: str) -> set[str]:
     shape = SHAPES.get(doc_type, {}) if doc_type == "case-study" else {}
-    name = heading.lower()
+    name = _section_name(heading)
     return {group for group, keys in shape.items() if any(k in name for k in keys)}
 
 

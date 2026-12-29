@@ -268,6 +268,7 @@ class Invoice(unittest.TestCase):
         self.assertEqual(shown.count("The ` key"), 2)
         _, _, shown, _ = run(invoice("Type `` to start | 1 | 100"))
         self.assertEqual(shown.count("Type `` to start"), 2)
+        self.assertEqual(run(invoice("Fix `orders[id]` | 1 | 100"))[0], 0)
         for code in ("`build | deploy`", "``build | deploy``"):
             _, _, shown, _ = run(invoice(f"Configure {code} | 1 | 100"))
             self.assertEqual(shown.count("Configure build | deploy"), 2)
@@ -581,6 +582,8 @@ class Templates(unittest.TestCase):
         self.assertEqual(run(empty + "---\n")[0], 1)
         nested = text.replace("Packing now takes one hour.\n", "")
         nested = nested.replace("## Where the numbers", "### Where the numbers")
+        self.assertEqual(run(nested)[0], 1)
+        nested = nested.replace("Where the numbers come from", "Source: packing logs")
         self.assertEqual(run(nested)[0], 1)
         parts = text.replace("Packing now", "### Results by month\n\nPacking now")
         self.assertEqual(run(parts)[0], 0)
