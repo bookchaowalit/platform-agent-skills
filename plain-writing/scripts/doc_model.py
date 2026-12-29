@@ -350,7 +350,7 @@ HTML_TAGS = "|".join(
     ]
 )
 INLINE = re.compile(
-    r"(?P<code>`+)(?P<codetext>.+?)(?P=code)"
+    r"(?P<code>(?<!`)`+(?!`))(?P<codetext>.+?)(?<!`)(?P=code)(?!`)"
     r"|!\[(?P<imgalt>[^\]]*)\]\([^)]*\)"
     r"|\[(?P<ltext>[^\]]+)\]\((?P<lurl><[^>]*>|[^)\s]+)(?:\s+\"[^\"]*\")?\)"
     r"|<(?P<auto>(?:https?://|mailto:)[^>\s]+|[^@<>\s]+@[^@<>\s]+)>"

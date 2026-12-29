@@ -509,8 +509,8 @@ def read_docx(path: Path) -> str:
         for para in table.iter(f"{{{ns['w']}}}p")
     }
     for para in root.iter(f"{{{ns['w']}}}p"):
-        if para in signed:
-            continue  # boxes to sign in are no part of the text
+        if para in signed or para in empty_tables:
+            continue  # boxes to sign in and bare column names say nothing
         text = ""
         for run in para.iter(f"{{{ns['w']}}}r"):
             texts = [node.text or "" for node in run.iter(f"{{{ns['w']}}}t")]
@@ -523,9 +523,7 @@ def read_docx(path: Path) -> str:
             shade = fill.get(f"{{{ns['w']}}}fill", "") if fill is not None else ""
             code = (name, shade) == CODE_LOOK  # how export_doc.py writes `code`
             text += f"`{words}`" if words and code else words
-        if para in empty_tables:
-            text = f"| {text} |"
-        elif not text and para.find(".//w:drawing", ns) is not None:
+        if not text and para.find(".//w:drawing", ns) is not None:
             text = "![](picture)"  # a section may hold a picture alone
         style = para.find("w:pPr/w:pStyle", ns)
         style_id = style.get(f"{{{ns['w']}}}val", "") if style is not None else ""

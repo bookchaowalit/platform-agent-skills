@@ -269,6 +269,8 @@ class Invoice(unittest.TestCase):
         _, _, shown, _ = run(invoice("Type `` to start | 1 | 100"))
         self.assertEqual(shown.count("Type `` to start"), 2)
         self.assertEqual(run(invoice("Fix `orders[id]` | 1 | 100"))[0], 0)
+        _, _, shown, _ = run(invoice("Update `a``b | c` | 1 | 100"))
+        self.assertEqual(shown.count("a``b | c"), 2)
         for code in ("`build | deploy`", "``build | deploy``"):
             _, _, shown, _ = run(invoice(f"Configure {code} | 1 | 100"))
             self.assertEqual(shown.count("Configure build | deploy"), 2)
@@ -516,7 +518,7 @@ class Templates(unittest.TestCase):
 
     def test_a_table_emptied_in_word_is_not_a_source(self) -> None:
         text = CASE.format(approved="").split("The shop's own packing log")[0]
-        text += "| Number | From |\n|---|---|\n| 12 | Log |\n"
+        text += "| | From |\n|---|---|\n| 12 | Log |\n"
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder) / "doc.md"
             source.write_text(text, encoding="utf-8")
