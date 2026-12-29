@@ -190,6 +190,8 @@ def bill(block: Items, lang: str) -> Bill:
     lines, amounts = [], []
     for description, quantity, price in block.rows:
         count = QUANTITY.fullmatch(quantity)
+        if count and any(c.isnumeric() for c in quantity[count.end(1) :]):
+            count = None  # 3\u00bd hours
         if not count and not LEFTOVER.search(quantity):
             raise ValueError(
                 f"items: quantity must be one number and a unit, like 3 pages, got {quantity!r}"

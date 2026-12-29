@@ -173,6 +173,7 @@ class Sums(unittest.TestCase):
             "Work | 2E+3 | 100",
             "Work | 3k | 100",
             "Work | 3 K | 100",
+            "Work | 3\u00bd hours | 100",
             "Work | 1 | 1,00",
             "Work | 1",
             "vat: 107\nWork | 1 | 100",
@@ -398,6 +399,21 @@ class Templates(unittest.TestCase):
         card = "\n```kpi\n[number] | Orders\n```\n"
         self.assertEqual(run(text + diagram + card)[0], 1)
 
+    def test_a_heading_without_words_is_not_a_section(self) -> None:
+        text = CASE.format(approved="")
+        empty = text.split("The shop's own packing log")[0]
+        self.assertEqual(run(empty)[0], 1)
+        self.assertEqual(run(empty + "```kpi\n1 | log\n```\n")[0], 0)
+
+    def test_word_file_keeps_real_brackets_apart_from_fields(self) -> None:
+        text = CASE.format(approved="") + "\n> \\[company name\\] saves an hour.\n"
+        _, _, shown, _ = run(text)
+        word = shown.split("\nWORD\n")[1]
+        self.assertEqual(check_writing.check_text(word, "case-study").verdict, "ready")
+        blank = (TEMPLATES / "case-study.en.md").read_text(encoding="utf-8")
+        word = run(blank)[2].split("\nWORD\n")[1]
+        self.assertEqual(check_writing.check_text(word, "case-study").verdict, "revise")
+
     def test_one_heading_is_one_section_of_a_case_study(self) -> None:
         text = CASE.format(approved="").replace(
             "## The problem", "## Results before launch"
@@ -406,7 +422,7 @@ class Templates(unittest.TestCase):
         self.assertEqual(run(text.replace("## The result", "## Thanks"))[0], 1)
         both = CASE.format(approved="").replace("## The result", "## Thanks")
         both = both.replace(
-            "## The problem", "## Results before and after\n\n## The problem"
+            "## The problem", "## Results before and after\n\nFaster.\n\n## The problem"
         )
         self.assertEqual(run(both)[0], 0)
 

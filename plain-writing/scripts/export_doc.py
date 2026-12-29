@@ -764,8 +764,15 @@ class DocxWriter:
             for j, chunk in enumerate(line.split("\t")):
                 if j:
                     pieces.append("<w:tab/>")
-                if chunk:
-                    pieces.append(f'<w:t xml:space="preserve">{x(chunk)}</w:t>')
+                # A bracket in a finished document is text, not a field to fill in.
+                # On its own in the run it looks the same, and read_docx() can tell.
+                final = self.p.opts.check_type != "template"
+                parts = re.split(r"(\[)", chunk) if final else [chunk]
+                pieces += [
+                    f'<w:t xml:space="preserve">{x(part)}</w:t>'
+                    for part in parts
+                    if part
+                ]
         return f"<w:r>{rpr}{''.join(pieces)}</w:r>"
 
     def spans(self, spans: list[Span], **base: object) -> str:

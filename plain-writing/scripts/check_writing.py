@@ -477,7 +477,10 @@ def read_docx(path: Path) -> str:
     for para in root.iter(f"{{{ns['w']}}}p"):
         text = ""
         for run in para.iter(f"{{{ns['w']}}}r"):
-            words = "".join(node.text or "" for node in run.iter(f"{{{ns['w']}}}t"))
+            texts = [node.text or "" for node in run.iter(f"{{{ns['w']}}}t")]
+            if len(texts) > 1:  # export_doc.py sets a real bracket apart
+                texts = ["\\[" if part == "[" else part for part in texts]
+            words = "".join(texts)
             font = run.find("w:rPr/w:rFonts", ns)
             name = font.get(f"{{{ns['w']}}}ascii", "") if font is not None else ""
             fill = run.find("w:rPr/w:shd", ns)
@@ -1040,6 +1043,37 @@ def _own_words(fence: re.Match[str]) -> str:
     return fence.group(3) if fence.group(2) in ("items", "kpi", "chart") else ""
 
 
+def check_empty_sections(text: str, findings: list[Finding], doc_type: str) -> None:
+    """A heading with nothing under it; a card, chart or picture counts as something."""
+    if doc_type not in FIELD_TYPES:
+        return
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+    text = re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.DOTALL)
+    fence = False
+    heads: list[tuple[int, str, bool]] = []  # level, words, has something under it
+    for line in text.splitlines():
+        if re.match(r"\s*(```|~~~)", line):
+            fence = not fence
+        heading = None if fence else re.match(r"(#{1,4})\s+(.+)", line)
+        if heading:
+            heads.append((len(heading.group(1)), heading.group(2), False))
+        elif line.strip() and heads:
+            heads[-1] = (*heads[-1][:2], True)
+    for i, (level, words, filled) in enumerate(heads):
+        after = heads[i + 1][0] if i + 1 < len(heads) else 0
+        if not filled and after <= level:
+            findings.append(
+                Finding(
+                    "empty-section",
+                    "high",
+                    1,
+                    "หัวข้อนี้ไม่มีเนื้อหา",
+                    "เขียนเนื้อหา หรือลบหัวข้อ",
+                    words[:70],
+                )
+            )
+
+
 def check_fields(text: str, findings: list[Finding], doc_type: str) -> None:
     """Every [field] in a document that carries money or a promise, settings included."""
     if doc_type not in FIELD_TYPES:
@@ -1092,6 +1126,7 @@ def check_text(text: str, doc_type: str = "generic", path: str = "-") -> Report:
         check_shape(lines, findings, doc_type)
         check_ready(lines, findings, doc_type)
     check_fields(text, findings, doc_type)
+    check_empty_sections(text, findings, doc_type)
     findings.sort(key=lambda f: (-SEVERITY_ORDER[f.severity], f.line))
     penalty = sum(SEVERITY_WEIGHT[f.severity] for f in findings)
     size = max(1.0, units(joined) / 400)
