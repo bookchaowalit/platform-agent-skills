@@ -12,7 +12,9 @@ python3 plain-writing/scripts/export_doc.py report.md --json          # summary 
 ```
 
 Exit codes: 0 exported, 1 stopped by the checker (nothing written), 2 usage or
-read error, 3 one format failed (the others were written; the message says why).
+read error (also a wrong logo, card or chart), 3 one format failed (the others
+were written; the message says why), 4 the PDF was written but the layout check
+found something to fix before sending.
 
 ## Layout by type
 
@@ -49,12 +51,68 @@ more columns, or with `orientation: landscape`.
 | `client` (or `prepared_for`), `author` (or `prepared_by`, `owner`) | Cover details; `author` is also the DOCX author |
 | `to`, `from`, `cc`, `subject` | Memo heading |
 | `brand`, `color`, `footer` | Brand line, accent colour (`#1f4e79` default), footer text; `--brand`, `--color`, `--footer` override |
+| `logo` | PNG, JPEG or SVG file, path from the document; `--logo` overrides. On the cover or above the title, and small in the page header after page 1 (PDF). A wrong path stops the export |
 | `signoff: [ผู้จัดทำ, ผู้อนุมัติ]` | Signature boxes at the end, two per row |
 | `note` | Replaces the draft or template note on the cover |
 | `toc`, `orientation`, `lang` | Overrides described above |
 
 `status: draft`, `review` or `proposed` adds the draft label and the cover note
 "not binding until signed".
+
+## Number cards and charts
+
+Write the numbers in the document; the PDF draws them and the DOCX shows the
+same numbers as a table.
+
+````markdown
+```kpi
+623 | คลิกต่อสัปดาห์ | ▼ 27% จาก 854 | bad
+17 จาก 33 | คำค้นที่อันดับดีขึ้น
+```
+
+```chart
+type: line
+title: คลิกจาก Google รายวัน
+note: ที่มา Google Search Console
+| วัน | คลิก |
+|---|---|
+| 1 ธ.ค. | 125 |
+| 2 ธ.ค. | 134 |
+```
+````
+
+`kpi`: one card a line, 1 to 8 cards: value, label, then optional change and
+`good` or `bad` (the colour; a fall can be good, so the writer says which).
+Write the direction in the change text too, never by colour alone.
+
+`chart`: settings first, then a table with names in the first column and 1 to 3
+number columns.
+
+| Setting | Meaning |
+|---|---|
+| `type` | `line` for change over time, `bar` to compare names (long names fit), `column` for a few short periods |
+| `title` | Required. Say what is counted |
+| `unit`, `note` | Unit after the title; source or remark under the chart |
+| `compare: true` | Two columns, before and after: the earlier one grey, the later one in the brand colour |
+| `mark: <row name> \| <words>` | Line only: shade from that row to the end, with a remark |
+
+Axes start at zero. `-` or an empty cell means no value: a line shows a gap and
+a bar shows `-`. Text that is not a number, a negative bar, or columns that do not
+fit side by side stop the export with the reason. Rankings, where lower is
+better, read better as a table.
+
+## Layout check
+
+Every PDF is checked right after it is written (`scripts/check_pdf.py`).
+
+| Must fix (exit 4) | Worth a look |
+|---|---|
+| content wider than the page or its box; missing picture or diagram; chart text cut or overlapping; jump to a heading that is not there; blank page; font not embedded; web link answering 404 or 410 | picture under 110 dpi; page with about one line on it; file over 10 MB; no title in the file; web link that could not be opened |
+
+Web links are opened only with `--check-links`; without it the result says how
+many were not tried. `check_pdf.py any.pdf` checks a PDF from another tool, the
+file part only. The check does not judge taste or whether the numbers are right:
+still look at every page.
 
 ## Markdown that is supported
 
