@@ -541,7 +541,8 @@ class Templates(unittest.TestCase):
         self.assertEqual(run(text + "\nUse order `[PO number]` here.\n")[0], 1)
         spans = "\nUse `[0]` first. Ask [contact] to check `packing.csv`.\n"
         self.assertEqual(run(text + spans)[0], 1)
-        self.assertNotIn("DIV", run(text + "\n<DIV>Notes</DIV>\n")[2])
+        for tag in ("DIV", "address", "time"):
+            self.assertNotIn(f"&lt;{tag}", run(text + f"\n<{tag}>Notes</{tag}>\n")[2])
         card = "\n```kpi\n[number] | Orders\n```\n"
         self.assertEqual(run(text + diagram + card)[0], 1)
 
@@ -560,6 +561,7 @@ class Templates(unittest.TestCase):
             "Source: packing logs",
             "**Source**",
             "Source \u2014 logs",
+            "Source and dates",
             "แหล่งข้อมูล",
         ):
             named = text.replace("Where the numbers come from", title)
