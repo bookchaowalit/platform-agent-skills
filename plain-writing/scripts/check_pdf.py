@@ -307,12 +307,14 @@ def glyph_codes(content: bytes) -> bytes:
     return TEXT_OR_NOISE.sub(plain, content)
 
 
-def _glyphs(content: bytes) -> int:
-    """Count printed characters: <0047> Tj, (abc) Tj and arrays of both."""
+def printed(content: bytes) -> list[bytes]:
+    """The codes a page prints: <0047> Tj, (abc) Tj and arrays of both."""
     shown = re.findall(rb"(<[0-9A-Fa-f\s]*>|\[[^\]]*\])\s*T[jJ]", glyph_codes(content))
-    return sum(
-        len(h) // 4 or 1 for s in shown for h in re.findall(rb"<([0-9A-Fa-f]+)>", s)
-    )
+    return [h for s in shown for h in re.findall(rb"<([0-9A-Fa-f]+)>", s)]
+
+
+def _glyphs(content: bytes) -> int:
+    return sum(len(h) // 4 or 1 for h in printed(content))
 
 
 def look_at_file(data: bytes) -> LayoutReport:
@@ -364,8 +366,10 @@ def look_at_file(data: bytes) -> LayoutReport:
             )
     for number, content in enumerate(contents, 1):
         # glyph 0 is the empty box a font draws for a letter it does not have
-        shown = re.findall(rb"<((?:[0-9A-Fa-f]{4})+)>", glyph_codes(content))
-        if any(b"0000" in {h[i : i + 4] for i in range(0, len(h), 4)} for h in shown):
+        if any(
+            b"0000" in {h[i : i + 4] for i in range(0, len(h), 4)}
+            for h in printed(content)
+        ):
             add(
                 Finding(
                     "missing-letter",

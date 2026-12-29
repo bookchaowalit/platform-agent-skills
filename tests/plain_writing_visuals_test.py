@@ -420,6 +420,8 @@ class FileTests(unittest.TestCase):
             (b"<00470000> Tj", True),
             (b"<04700001> Tj", False),  # zeros across two letters
             (b"(Default <0000> value) Tj", False),
+            (b"[(a) -20 <00470000>] TJ", True),
+            (b"BI /W 4 ID\n( EI <0000>)\nEI\n(Caption) Tj", False),
         ):
             data = (
                 b"%PDF-1.7\n1 0 obj\n<</Type /Page /Contents 2 0 R>>\nendobj\n"
