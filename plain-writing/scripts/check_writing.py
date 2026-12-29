@@ -540,9 +540,9 @@ def read_docx(path: Path) -> str:
         elif para.find("w:pPr/w:numPr", ns) is not None:
             text = f"- {text}"
         out.append(text)
-    # An address nobody sees on the page may still have a [field] in it.
-    out += [target for target in targets if "[" in target]
-    return "\n".join(out)
+    # An address nobody sees on the page may still have a [field] in it. It stands first,
+    # so it is not the words of a section.
+    return "\n".join([*(target for target in targets if "[" in target), *out])
 
 
 def read_input(source: str) -> str:

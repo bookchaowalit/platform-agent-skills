@@ -488,6 +488,10 @@ def split_row(line: str) -> list[str]:
             buf.append("|")
             i += 2
             continue
+        if s.startswith("\\`", i) and not fence:
+            buf.append("\\`")
+            i += 2
+            continue
         if ch == "`":
             ticks = s[i : len(s) - len(s[i:].lstrip("`"))]
             fence = "" if fence == ticks else fence or ticks
@@ -622,7 +626,9 @@ def parse_items(text: str) -> Items:
         tag = re.search(rf"</?(?i:{HTML_TAGS})(?=[\s/>])[^>]*>", words)
         if tag:  # it would be left out of the bill without a word
             raise ValueError(f"items: write \\< for a real <, got {tag.group(0)!r}")
-        cells = [plain(parse_inline(c)) for c in split_row(line)]
+        cells = split_row(line)
+        # Only the words may carry marks: a struck-out price is not a price.
+        cells[0] = plain(parse_inline(cells[0]))
         if len(cells) != 3 or not all(cells):
             raise ValueError(
                 f"items line needs 'description | quantity | unit price', got {line!r}"

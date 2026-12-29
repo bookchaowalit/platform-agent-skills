@@ -201,6 +201,8 @@ class Sums(unittest.TestCase):
             "Work | 1 and a half hours | 100",
             "Work | 1 Dozen | 100",
             "Work | 3 bn | 100",
+            "Work | 1 | ~~100~~150",
+            "Work | ~~1~~2 | 100",
             "Work | 3 billion | 100",
             "Work | 3 trillions | 100",
             "Work | 3B | 100",
@@ -262,6 +264,8 @@ class Invoice(unittest.TestCase):
         self.assertIn("T-shirt &lt;small&gt;", shown)
 
     def test_a_bar_inside_code_does_not_split_a_line(self) -> None:
+        _, _, shown, _ = run(invoice("The \\` key | 1 | 100"))
+        self.assertEqual(shown.count("The ` key"), 2)
         for code in ("`build | deploy`", "``build | deploy``"):
             _, _, shown, _ = run(invoice(f"Configure {code} | 1 | 100"))
             self.assertEqual(shown.count("Configure build | deploy"), 2)
@@ -629,6 +633,9 @@ class Templates(unittest.TestCase):
             word = shown.split("\nWORD\n")[1]
             report = check_writing.check_text(word, "case-study")
             self.assertEqual(report.verdict, verdict)
+        emptied = word.split("The shop's own packing log")[0]
+        report = check_writing.check_text(emptied, "case-study")
+        self.assertEqual(report.verdict, "revise")
 
     def test_one_heading_is_one_section_of_a_case_study(self) -> None:
         text = CASE.format(approved="").replace(
