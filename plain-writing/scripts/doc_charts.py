@@ -22,6 +22,7 @@ SERIES = ("#257de0", "#f47230", "#00b894")
 WIDTH = 680.0
 LABEL_GUTTER_MAX = 230.0
 BAR = 14.0
+NARROW = 0.88  # Sarabun against the wide estimate; refuse only what cannot fit
 
 
 def text_width(text: str, size: float) -> float:
@@ -155,7 +156,7 @@ def _columns(chart: Chart, colors: list[str], label: str) -> str:
     pitch = max(bar + 2, widest + 3) if count > 1 else bar
     group = (count - 1) * pitch + bar
     names = max(text_width(n, 11.5) for n in chart.labels)
-    if bar < 4 or group - bar + widest > slot - 4 or names > slot - 4:
+    if bar < 4 or group - bar + widest * NARROW > slot - 4 or names * NARROW > slot - 4:
         raise ValueError(
             f"chart {chart.title!r}: the names or values do not fit side by side; use type: bar"
         )

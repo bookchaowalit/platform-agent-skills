@@ -223,18 +223,11 @@ def page_content(page: bytes, objects: dict[int, bytes]) -> bytes:
     return b"\n".join(_inflate(objects.get(int(n), b"")) for n in numbers)
 
 
-def pages_in_order(objects: dict[int, bytes]) -> list[bytes]:
+def pages_in_order(objects: dict[int, bytes], catalog: int) -> list[bytes]:
     """Follow the page tree; fall back to file order when it cannot be read."""
     is_page = re.compile(rb"/Type\s*/Page(?![A-Za-z])")
-    root = next(
-        (
-            int(m.group(1))
-            for b in objects.values()
-            if re.search(rb"/Type\s*/Catalog\b", b)
-            and (m := re.search(rb"/Pages\s+(\d+)\s+\d+\s+R", b))
-        ),
-        0,
-    )
+    tree = re.search(rb"/Pages\s+(\d+)\s+\d+\s+R", objects.get(catalog, b""))
+    root = int(tree.group(1)) if tree else 0
     found: list[int] = []
     seen: set[int] = set()
     todo = [root]
@@ -296,7 +289,9 @@ def _glyphs(content: bytes) -> int:
 
 def look_at_file(data: bytes) -> LayoutReport:
     objects = read_objects(data)
-    pages = pages_in_order(objects)
+    # The last trailer counts: a PDF that was edited keeps its older ones.
+    roots = re.findall(rb"/Root\s+(\d+)\s+\d+\s+R", data)
+    pages = pages_in_order(objects, int(roots[-1]) if roots else 0)
     if not pages:
         raise PdfReadError("no pages found")
     report = LayoutReport(pages=len(pages))
@@ -318,7 +313,15 @@ def look_at_file(data: bytes) -> LayoutReport:
         if not tagged and re.search(
             rb"(?:^|\s)(?:f\*?|F|S|s|B\*?|b\*?|sh)(?=\s|$)", body
         ):
-            continue  # a drawing without words
+            add(
+                Finding(
+                    "no-words",
+                    "medium",
+                    "หน้านี้มีแต่ภาพวาดหรือสีพื้น ไม่มีตัวหนังสือ ลองเปิดดู",
+                    f"หน้า {number}",
+                )
+            )
+            continue
         glyphs = _glyphs(body)
         if not glyphs:
             add(Finding("blank-page", "high", "หน้าว่าง ไม่มีเนื้อหา", f"หน้า {number}"))
@@ -333,7 +336,8 @@ def look_at_file(data: bytes) -> LayoutReport:
             )
     for number, content in enumerate(contents, 1):
         # glyph 0 is the empty box a font draws for a letter it does not have
-        shown = re.findall(rb"<((?:[0-9A-Fa-f]{4})+)>", content)
+        codes = re.sub(rb"\((?:\\.|[^\\()])*\)", b"", content)
+        shown = re.findall(rb"<((?:[0-9A-Fa-f]{4})+)>", codes)
         if any(b"0000" in {h[i : i + 4] for i in range(0, len(h), 4)} for h in shown):
             add(
                 Finding(

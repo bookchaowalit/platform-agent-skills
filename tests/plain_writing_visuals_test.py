@@ -171,6 +171,11 @@ class ParseTests(unittest.TestCase):
         for text in (
             chart("type: column\ntitle: t", "| m | a | b |", "| Jan | 1,000 | 2,000 |"),
             chart("type: line\ntitle: t", "| m | a |", "| Jan | 0 |", "| Feb | 0 |"),
+            chart(
+                "type: column\ntitle: Jan",
+                "| w | a |",
+                *[f"| Week {n:02} | 1 |" for n in range(1, 13)],
+            ),
             "type: bar\ntitle: t\nMonth | Count\n--- | ---\nJan | 1",
         ):
             block = doc_model.parse_chart(text)
@@ -352,6 +357,7 @@ class FileTests(unittest.TestCase):
         for text, expected in (
             (b"<00470000> Tj", True),
             (b"<04700001> Tj", False),  # zeros across two letters
+            (b"(Default <0000> value) Tj", False),
         ):
             data = (
                 b"%PDF-1.7\n1 0 obj\n<</Type /Page /Contents 2 0 R>>\nendobj\n"
@@ -377,12 +383,23 @@ class FileTests(unittest.TestCase):
         data = b"%PDF-1.7\n" + b"".join(
             b"%d 0 obj\n%s\nendobj\n" % (n, text) for n, text in body.items()
         )
-        report = check_pdf.look_at_file(data + b"trailer <</Info 9 0 R>>")
+        report = check_pdf.look_at_file(data + b"trailer <</Root 1 0 R /Info 9 0 R>>")
         self.assertEqual(
             [(f.rule, f.where) for f in report.findings],
-            [("blank-page", "หน้า 2"), ("font-not-embedded", "Helvetica")],
+            [
+                ("no-words", "หน้า 1"),
+                ("blank-page", "หน้า 2"),
+                ("font-not-embedded", "Helvetica"),
+            ],
         )
         self.assertEqual(report.links, ["https://[broken", "https://example.com"])
+        later = (
+            b"12 0 obj\n<</Type /Catalog /Pages 13 0 R>>\nendobj\n"
+            b"13 0 obj\n<</Type /Pages /Kids [6 0 R 3 0 R 3 0 R 14 0 R]>>\nendobj\n"
+            b"14 0 obj\n<</Type /Page>>\nendobj\ntrailer <</Root 12 0 R>>"
+        )
+        edited = data + b"trailer <</Root 1 0 R>>\n" + later
+        self.assertEqual(check_pdf.look_at_file(edited).pages, 3)
         report.links = ["https://[broken"]
         check_pdf.open_links(report)
         self.assertEqual(report.findings[-1].rule, "link-unsure")

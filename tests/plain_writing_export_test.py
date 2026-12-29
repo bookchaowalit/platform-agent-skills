@@ -263,8 +263,12 @@ class DocxTests(unittest.TestCase):
 class PdfTests(unittest.TestCase):
     def test_report_pdf_has_cover_and_body_pages(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            code, result = run(str(REPORT), "--to", "pdf", "--out", tmp)
-            self.assertEqual(code, 0, result)
+            _, result = run(str(REPORT), "--to", "pdf", "--out", tmp)
+            outputs = result["outputs"]
+            assert isinstance(outputs, list)
+            found = {f["rule"] for f in outputs[0]["layout"]["findings"]}
+            # A machine without a Thai font (CI) reports that, and nothing else.
+            self.assertEqual(found - {"missing-letter"}, set())
             data = (Path(tmp) / "export_report.pdf").read_bytes()
             self.assertTrue(data.startswith(b"%PDF"))
             self.assertGreaterEqual(export_doc.pdf_pages(data), 2)
