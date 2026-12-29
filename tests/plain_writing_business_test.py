@@ -309,6 +309,8 @@ class Gates(unittest.TestCase):
             "Ms A by email, 2020-01-02",
             "Awaiting client approval, 2020-01-02",
             "yes, by email, 2020-01-02",
+            "yes, approved by email, 2020-01-02",
+            "yes, the client, 2020-01-02",
             "yes, ทางอีเมล, 2020-01-02",
             "No, 2020-01-02",
             "Ms A has not answered, 2020-01-02",
@@ -472,6 +474,11 @@ class Templates(unittest.TestCase):
         empty = text.split("The shop's own packing log")[0]
         self.assertEqual(run(empty)[0], 1)
         self.assertEqual(run(empty + "---\n")[0], 1)
+        table = empty + "| Number | From |\n|---|---|\n"
+        self.assertEqual(run(table)[0], 1)
+        self.assertEqual(run(table + "| 12 | Packing log |\n")[0], 0)
+        named = text.replace("Where the numbers come from", "Source: packing logs")
+        self.assertEqual(run(named)[0], 0)
         for title in ("Open-source tools", "Resources", "Source code"):
             other = text.replace("Where the numbers come from", title)
             self.assertEqual(run(other)[0], 1)

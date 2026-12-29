@@ -826,7 +826,8 @@ def _sections_missing(headings: list[Line], shape: dict[str, list[str]]) -> list
     """Sections left over when every heading stands for one section only."""
     # "Source" alone is where the numbers come from; "Source code", "Resources" are not.
     names = [re.sub(r"resources?", "", h.text.lower()) for h in headings]
-    names = ["sources" if name.strip(" :") == "source" else name for name in names]
+    alone = r"^([\d.\s]*)source(?=\s*(?::|$))"
+    names = [re.sub(alone, r"\1sources", name) for name in names]
     fits = {
         group: [i for i, name in enumerate(names) if any(k in name for k in keys)]
         for group, keys in shape.items()
@@ -1057,7 +1058,7 @@ def check_empty_sections(text: str, findings: list[Finding], doc_type: str) -> N
         return
     text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
     text = re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.DOTALL)
-    fence = False
+    fence = rows = False
     heads: list[tuple[int, str, bool]] = []  # level, words, has something under it
     for line in text.splitlines():
         if re.match(r"\s*(```|~~~)", line):
@@ -1065,7 +1066,10 @@ def check_empty_sections(text: str, findings: list[Finding], doc_type: str) -> N
         heading = None if fence else re.match(r"(#{1,4})\s+(.+)", line)
         if heading:
             heads.append((len(heading.group(1)), heading.group(2), False))
-        elif heads and re.sub(r"[-*_\s]|<br\s*/?>", "", line):  # a rule is not content
+            rows = False
+        elif not fence and re.match(r"\s*\|", line) and not rows:
+            rows = bool(re.fullmatch(r"[\s|:-]+", line))  # column names say nothing yet
+        elif heads and re.sub(r"[-*_|\s]|<br\s*/?>", "", line):  # a rule is not content
             heads[-1] = (*heads[-1][:2], True)
     for i, (level, words, filled) in enumerate(heads):
         after = heads[i + 1][0] if i + 1 < len(heads) else 0
