@@ -433,7 +433,7 @@ SHAPES: dict[str, dict[str, list[str]]] = {
         "payment": [
             "payment",
             "how to pay",
-            "bank transfer",
+            "transfer",
             "bank details",
             "bank account",
             "ชำระ",

@@ -28,7 +28,7 @@ NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
 # A number and its unit. "1 000", "1/2", "10-12", "2 x 3", "1e3" and "3k" are not
 # one plain number.
 QUANTITY = re.compile(
-    r"([\d,.]+)(?:(?![kKmM]\b|[eE]\d|\s*[xX*\u00d7]\s*\d)\s*[^\W\d_].*|\s*\(.*)?"
+    r"([\d,.]+)(?:(?![kKmM]\b|[eE][+-]?\d|\s*[xX*\u00d7]\s*\d)\s*[^\W\d_].*|\s*\(.*)?"
 )
 # [x] is a ticked box and [1] a numbered source.
 LEFTOVER = re.compile(r"\[(?!(?:[ xX]|\d{1,3})\])[^\]\n]+\](?!\()")

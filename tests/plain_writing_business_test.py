@@ -162,6 +162,7 @@ class Sums(unittest.TestCase):
             "Work | 10-12 hours | 100",
             "Work | 2 x 3 pages | 100",
             "Work | 1e3 units | 100",
+            "Work | 2E+3 | 100",
             "Work | 3k | 100",
             "Work | 1 | 1,00",
             "Work | 1",
@@ -233,7 +234,7 @@ class Invoice(unittest.TestCase):
     def test_payment_section_is_a_section_not_the_title(self) -> None:
         text = invoice().replace("# Invoice\n", "# Invoice and payment terms\n")
         self.assertEqual(run(text)[0], 0)
-        self.assertEqual(run(text.replace("## How to pay", "## Bank transfer"))[0], 0)
+        self.assertEqual(run(text.replace("## How to pay", "## Wire transfer"))[0], 0)
         self.assertEqual(run(text.replace("## How to pay", "## Thank you"))[0], 1)
         self.assertEqual(run(text.replace("## How to pay", "## Bank fees"))[0], 1)
         self.assertEqual(run(text.replace("## How to pay", "# How to pay"))[0], 0)
