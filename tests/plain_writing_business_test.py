@@ -276,6 +276,9 @@ class Invoice(unittest.TestCase):
         _, _, shown, _ = run(invoice("Type `` to start | 1 | 100"))
         self.assertEqual(shown.count("Type `` to start"), 2)
         self.assertEqual(run(invoice("Fix `orders[id]` | 1 | 100"))[0], 0)
+        _, _, shown, _ = run(invoice("Remove `<!-- tag -->` | 1 | 100 <!-- gone -->"))
+        self.assertIn("Remove &lt;!-- tag --&gt;", shown)
+        self.assertNotIn("gone", shown)
         self.assertEqual(run(invoice("Replace `a``<small>` | 1 | 100"))[0], 0)
         _, _, shown, _ = run(invoice("Update `a``b | c` | 1 | 100"))
         self.assertEqual(shown.count("a``b | c"), 2)
@@ -422,6 +425,12 @@ class Gates(unittest.TestCase):
             "Governing law and disputes", "Applicable Law and Jurisdiction"
         )
         self.assertEqual(run(law)[0], 0)
+        fees, rest = text.split("## 3. Fees and payment")
+        after = rest[rest.index("## 4. ") :]
+        clause = "## 3. Fees and payment\n\n### Acceptance\n\nTested in 7 days.\n\n"
+        self.assertEqual(run(fees + clause + after)[0], 1)
+        clause = "## 3. Fees and payment\n\n### Price\n\nTen baht.\n\n"
+        self.assertEqual(run(fees + clause + after)[0], 0)
         talk = text.replace("Fees and payment", "Feedback")
         self.assertEqual(run(talk)[0], 1)
         half = text.replace('legal_reviewed_on: ""', "legal_reviewed_on: 2020-01-04")
@@ -596,7 +605,7 @@ class Templates(unittest.TestCase):
         self.assertEqual(run(text + "\n~~~\ndeploy [options]\n~~~\n")[0], 0)
         self.assertEqual(run(text + "\nWe read `items[id]` first.\n")[0], 0)
         self.assertEqual(run(text + "\nUse order `[PO number]` here.\n")[0], 1)
-        array = """\nIt sends `["paid", "shipped"]` back.\n"""
+        array = """\nIt sends `["paid", "shipped"]` and `["name", "email"]`.\n"""
         self.assertEqual(run(text + array)[0], 0)
         nested = "\n````markdown\n```sh\n# Run it\n```\n````\n"
         self.assertEqual(run(text + nested)[0], 0)

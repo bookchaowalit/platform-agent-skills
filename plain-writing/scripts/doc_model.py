@@ -724,7 +724,12 @@ def parse_blocks(body: str) -> list[Block]:
         body,
         flags=re.IGNORECASE | re.MULTILINE,
     )
-    body = re.sub(r"<!--.*?-->", "", body, flags=re.DOTALL)
+    body = re.sub(  # a remark goes, `<!-- x -->` stays
+        r"(?<!`)(?P<t>`+)(?!`)[^\n]+?(?<!`)(?P=t)(?!`)|<!--.*?-->",
+        lambda m: m.group() if m.group("t") else "",
+        body,
+        flags=re.DOTALL,
+    )
     lines = body.splitlines()
     blocks: list[Block] = []
     i, n = 0, len(lines)

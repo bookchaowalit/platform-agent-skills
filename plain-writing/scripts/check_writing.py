@@ -1119,8 +1119,8 @@ IN_CODE = re.compile(r"(?<!`)(`+)(?!`)([^\n]+?)(?<!`)\1(?!`)")
 
 # `PO [number]` asks for something; `deploy [options]` is a command.
 ASKED = re.compile(
-    r"(?i)(?<!\w)\[[^\]]*(?:\b(?:number|no|name|date|amount|price|client|customer|address|phone"
-    r"|e-?mail|reference|month|year)\b|เลข|ชื่อ|วันที่|จำนวน|ราคา|ที่อยู่|ลูกค้า)[^\]]*\]"
+    r"(?i)(?<!\w)\[(?!\s*')[^\]\"]*(?:\b(?:number|no|name|date|amount|price|client|customer|address|phone"
+    r"|e-?mail|reference|month|year)\b|เลข|ชื่อ|วันที่|จำนวน|ราคา|ที่อยู่|ลูกค้า)[^\]\"]*\]"
 )
 
 
@@ -1133,7 +1133,7 @@ def _field_in_code(span: re.Match[str]) -> str:
 
 
 def _groups(heading: str, doc_type: str) -> set[str]:
-    shape = SHAPES.get(doc_type, {}) if doc_type == "case-study" else {}
+    shape = SHAPES.get(doc_type, {}) if doc_type in ("contract", "case-study") else {}
     name = _section_name(heading)
     return {group for group, keys in shape.items() if _names(keys, name)}
 
@@ -1164,7 +1164,8 @@ def check_empty_sections(text: str, findings: list[Finding], doc_type: str) -> N
         while end < len(heads) and heads[end][0] > level:
             end += 1
         apart = [_groups(head[1], doc_type) for head in heads[:i] + heads[end:]]
-        elsewhere: set[str] = set().union(*apart)
+        # In a contract no clause may stand in for another, wherever else it is.
+        elsewhere: set[str] = set() if doc_type == "contract" else set().union(*apart)
         # A heading below fills this one, unless it is, or stands under, another section
         # the type needs.
         mine = _groups(words, doc_type)
