@@ -39,9 +39,16 @@ DECIMALS = dict.fromkeys(re.findall(r"\w+", WHOLE), 0)
 DECIMALS |= dict.fromkeys(("BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"), 3)
 DECIMALS |= {"CLF": 4, "UYW": 4}
 NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+")
-# A number, then a unit without digits. "1 000", "1/2", "2 x 3", "1e3", "50%", "3k" and
+# A number, then one word for the unit, without digits or a number word. "1 000", "1/2", "2 x 3", "1e3", "50%", "3k" and
 # "2 hours 30 minutes" are more than one plain number.
-QUANTITY = re.compile(r"([\d,.]+)(?:(?!\s*[kKM]\b|m\b)\s*(?:[^\W\d_]|\()\D*)?")
+COUNTS = "half|quarter|dozen|hundred|thousand|million|ครึ่ง|โหล|ร้อย|พัน|หมื่น|แสน|ล้าน"
+QUANTITY = re.compile(
+    rf"([\d,.]+)(?:(?!\s*[kKM]\b|m\b|(?i:.*(?:{COUNTS})))\s*(?:[^\W\d_]|\()[^\s\d]*)?"
+)
+# Words for an answer that is not there yet.
+NOBODY = re.compile(
+    r"(?i)\W*(?:n\W?a|none|no|yes|no ?one|nobody|unknown|pending|tb[acd]|not yet|ไม่มี.*|ยังไม่.*|รอ.*)\W*"
+)
 # Nothing else: a tax invoice or a receipt has its own legal form.
 INVOICE_TITLES = ("invoice", "ใบแจ้งหนี้", "ใบแจ้งหนี้ / invoice", "invoice / ใบแจ้งหนี้")
 YES = {"yes", "true", "1"}
@@ -382,7 +389,7 @@ def approved(doc: Document, layout: str) -> bool:
     day, *rest = (doc.meta_str(key) for key in GATES[layout])
     on = _date(day)
     return bool(on and on <= dt.date.today()) and all(
-        re.search(r"[^\W\d_]", value) for value in rest
+        re.search(r"[^\W\d_]", value) and not NOBODY.fullmatch(value) for value in rest
     )
 
 

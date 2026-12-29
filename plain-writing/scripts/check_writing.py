@@ -1062,7 +1062,8 @@ def check_ready(lines: list[Line], findings: list[Finding], doc_type: str) -> No
 
 
 def _own_words(fence: re.Match[str]) -> str:
-    return fence.group(3) if fence.group(2) in ("items", "kpi", "chart") else ""
+    ours = fence.group(2) in ("items", "kpi", "chart")
+    return fence.group(3).replace("`", "") if ours else ""  # a `[field]` is one too
 
 
 def check_empty_sections(text: str, findings: list[Finding], doc_type: str) -> None:
@@ -1107,14 +1108,15 @@ def check_fields(text: str, findings: list[Finding], doc_type: str) -> None:
     text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
     # Code and diagrams use brackets of their own; cards, charts and bills do not.
     text = re.sub(r"(?ms)^\s*(```+|~~~+)(\w*)[^\n]*\n(.*?)^\s*\1\s*$", _own_words, text)
-    text = re.sub(r"(`+)[^\n]+?\1", "", text)
     # In a web address, filter[status]= is the name of a setting; its value is not.
     text = re.sub(r"(?<=[?&])[\w-]+(?:\[[^\]\s]*\])+(?==)", "", text)
     head = re.match(r"---\n.*?\n---\n", text, flags=re.DOTALL)
+    top = ""
     if head:  # drop remarks, and the brackets that make a list
         top = re.sub(r"(?m)^\s*#.*$", "", head.group(0))
         top = re.sub(r"(?m)^([\w-]+\s*:\s*)\[(.*)\]\s*$", r"\1\2", top)
-        text = top + text[head.end() :]
+        text = text[head.end() :]
+    text = top + re.sub(r"(`+)[^\n]+?\1", "", text)  # settings show no `code`
     left = FIELD.findall(text)
     if left:
         findings.append(

@@ -119,7 +119,8 @@ Extra pages | 3 pages | 1,500
 ````
 
 `items`: settings first, then `description | quantity | unit price`. A quantity is one
-plain number and a unit: `2.5 hours`, not `2 hours 30 minutes`. The export
+plain number and one word for the unit: `2.5 hours`, not `2 hours 30 minutes`
+or `1 and a half hours`. The export
 works out every amount and total, so never type them. Settings, all optional:
 `currency` (THB), `discount` and `paid` (amounts), `vat` and `withholding`
 (percent). Withholding is taken on the part of this payment before VAT. Look the

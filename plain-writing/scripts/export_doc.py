@@ -1691,8 +1691,9 @@ def export(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
             path = image_path(block, source.parent)
             if not path:
                 raise ValueError(f"picture not found: {block.src}")
-            if not image_size(path.read_bytes()):
-                raise ValueError(f"picture is not a readable PNG or JPEG: {block.src}")
+            data = path.read_bytes()
+            if not data or ("docx" in args.to.lower() and not image_size(data)):
+                raise ValueError(f"picture is not a PNG or JPEG for Word: {block.src}")
     report = check_writing.check_text(text, opts.check_type, str(source))
     check_visual_words(doc, report, opts.check_type)
     result["check"] = {

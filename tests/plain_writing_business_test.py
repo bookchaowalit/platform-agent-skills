@@ -191,6 +191,9 @@ class Sums(unittest.TestCase):
             "Work | 2E+3 | 100",
             "Work | 3k | 100",
             "Work | 3 K | 100",
+            "Work | 1 and a half hours | 100",
+            "Work | 1 Dozen | 100",
+            "Work | 2 แสนคำ | 100",
             "Work | 3\u00bd hours | 100",
             "Work | 1 | 1,00",
             "Work | 1",
@@ -321,6 +324,8 @@ class Gates(unittest.TestCase):
             lines(on="yes"),
             lines(by=""),
             lines(by="-"),
+            lines(by="N/A"),
+            lines(by="รอลูกค้าตอบ"),
             lines(how=""),
         ):
             with self.subTest(value=value):
@@ -448,11 +453,19 @@ class Templates(unittest.TestCase):
                 with redirect_stderr(shown), redirect_stdout(io.StringIO()):
                     code = export_doc.main([str(source), "--to", "docx"])
                 self.assertEqual((code, name in shown.getvalue()), (2, True))
+            drawing = '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>'
+            source.with_name("log.svg").write_text(drawing, encoding="utf-8")
+            source.write_text(text + "![](log.svg)\n", encoding="utf-8")
+            with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
+                code = export_doc.main([str(source), "--to", "docx"])
+                code_pdf = export_doc.main([str(source), "--to", "html"])
+        self.assertEqual(code, 2)
+        self.assertEqual(code_pdf, 0)
         self.assertIn("![](picture)", word)
         self.assertEqual(check_writing.check_text(word, "case-study").verdict, "ready")
 
     def test_words_that_mean_not_yet_block_an_invoice(self) -> None:
-        for word in ("TBD", "TODO", "{{account}}"):
+        for word in ("TBD", "TODO", "{{account}}", "`[SKU]`"):
             with self.subTest(word=word):
                 for text in (
                     invoice(f"Work {word} | 1 | 100"),
