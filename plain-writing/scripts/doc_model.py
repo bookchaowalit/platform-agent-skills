@@ -473,7 +473,7 @@ def _join(lines: list[str]) -> str:
     return out
 
 
-def split_row(line: str) -> list[str]:
+def split_row(line: str, table: bool = True) -> list[str]:
     s = line.strip()
     s = s.removeprefix("|")
     if s.endswith("|") and not s.endswith("\\|"):
@@ -484,7 +484,8 @@ def split_row(line: str) -> list[str]:
     i = 0
     while i < len(s):
         ch = s[i]
-        if ch == "\\" and s[i + 1 : i + 2] == "|":
+        # In a table \| is a bar even inside code; a bill keeps its code as written.
+        if s.startswith("\\|", i) and (table or not fence):
             buf.append("|")
             i += 2
             continue
@@ -632,7 +633,7 @@ def parse_items(text: str) -> Items:
             raise ValueError(f"items: write \\< for a real <, got {tag.group(0)!r}")
         if re.search(r"~~.+?~~", words):
             raise ValueError(f"items: take out the struck-out words, got {line!r}")
-        cells = split_row(line)
+        cells = split_row(line, table=False)
         # Only the words may carry marks: a struck-out price is not a price.
         cells[0] = plain(parse_inline(cells[0]))
         if len(cells) != 3 or not all(cells):
@@ -734,7 +735,8 @@ def parse_blocks(body: str) -> list[Block]:
             mark, lang = fence.group(1), fence.group(2).lower()
             code: list[str] = []
             i += 1
-            while i < n and not lines[i].strip().startswith(mark):
+            closing = re.compile(rf"\s*{mark}[{mark[0]}]*\s*")
+            while i < n and not closing.fullmatch(lines[i]):
                 code.append(lines[i])
                 i += 1
             text = "\n".join(code)

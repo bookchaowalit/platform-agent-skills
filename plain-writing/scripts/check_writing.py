@@ -551,6 +551,17 @@ def read_input(source: str) -> str:
     return path.read_text(encoding="utf-8")
 
 
+def _fence(fence: str, line: str) -> tuple[str, bool]:
+    """The open code fence after this line, and whether the line is a fence itself."""
+    mark = re.fullmatch(r"\s*(`{3,}(?=[^`]*$)|~{3,})(.*)", line)
+    if not mark:
+        return fence, False
+    if not fence:
+        return mark.group(1), True
+    closes = mark.group(1).startswith(fence) and not mark.group(2).strip()
+    return ("", True) if closes else (fence, False)
+
+
 def split_lines(text: str) -> list[Line]:
     """Classify lines, dropping frontmatter, code, HTML comments and blank lines."""
     lines: list[Line] = []
@@ -561,14 +572,12 @@ def split_lines(text: str) -> list[Line]:
             if raw[i].strip() == "---":
                 start = i + 1
                 break
-    in_code = in_comment = False
+    in_code, in_comment = "", False
     for index in range(start, len(raw)):
         line = raw[index]
         stripped = line.strip()
-        if stripped.startswith(("```", "~~~")):
-            in_code = not in_code
-            continue
-        if in_code:
+        in_code, marker = _fence(in_code, line)
+        if in_code or marker:
             continue
         if "<!--" in stripped and "-->" not in stripped:
             in_comment = True
@@ -1131,13 +1140,9 @@ def check_empty_sections(text: str, findings: list[Finding], doc_type: str) -> N
     rows = False
     heads: list[tuple[int, str, bool]] = []  # level, words, has something under it
     for line in text.splitlines():
-        mark = re.match(r"\s*(`{3,}|~{3,})(.*)", line)
-        if mark and not fence:
-            fence = mark.group(1)
+        fence, marker = _fence(fence, line)
+        if marker:
             continue  # the block counts by what is in it
-        if mark and mark.group(1).startswith(fence) and not mark.group(2).strip():
-            fence = ""
-            continue
         heading = None if fence else re.match(r"\s{0,3}(#{1,4})\s+(.+)", line)
         if heading:
             heads.append((len(heading.group(1)), heading.group(2), False))
@@ -1150,14 +1155,21 @@ def check_empty_sections(text: str, findings: list[Finding], doc_type: str) -> N
         end = i + 1
         while end < len(heads) and heads[end][0] > level:
             end += 1
-        below = [_groups(head[1], doc_type) for head in heads[i + 1 : end]]
         apart = [_groups(head[1], doc_type) for head in heads[:i] + heads[end:]]
         elsewhere: set[str] = set().union(*apart)
-        # A heading below fills this one, unless it is another section the type needs.
+        # A heading below fills this one, unless it is, or stands under, another section
+        # the type needs.
         mine = _groups(words, doc_type)
-        if not filled and all(
-            mine and other - elsewhere and not mine & other for other in below
-        ):
+        other_section = 9
+        for deeper, name, _ in heads[i + 1 : end]:
+            if deeper > other_section:
+                continue
+            other = _groups(name, doc_type)
+            if mine and other - elsewhere and not mine & other:
+                other_section = deeper
+            else:
+                filled = True
+        if not filled:
             findings.append(
                 Finding(
                     "empty-section",

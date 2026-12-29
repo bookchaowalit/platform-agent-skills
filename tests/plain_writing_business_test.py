@@ -278,6 +278,10 @@ class Invoice(unittest.TestCase):
         self.assertEqual(run(invoice("Replace `a``<small>` | 1 | 100"))[0], 0)
         _, _, shown, _ = run(invoice("Update `a``b | c` | 1 | 100"))
         self.assertEqual(shown.count("a``b | c"), 2)
+        _, _, shown, _ = run(invoice("Match `cat\\|dog` | 1 | 100"))
+        self.assertEqual(shown.count("cat\\|dog"), 2)
+        row = "Site | 1 | 100\n```deploy``` setup | 1 | 200"
+        self.assertIn("300.00", run(invoice(row))[2])
         for code in ("`build | deploy`", "``build | deploy``"):
             _, _, shown, _ = run(invoice(f"Configure {code} | 1 | 100"))
             self.assertEqual(shown.count("Configure build | deploy"), 2)
@@ -608,6 +612,8 @@ class Templates(unittest.TestCase):
         nested = text.replace("Packing now takes one hour.\n", "")
         nested = nested.replace("## Where the numbers", "### Where the numbers")
         self.assertEqual(run(nested)[0], 1)
+        deeper = nested.replace("The shop's own", "#### Log\n\nThe shop's own")
+        self.assertEqual(run(deeper)[0], 1)
         nested = nested.replace("Where the numbers come from", "Source: packing logs")
         self.assertEqual(run(nested)[0], 1)
         parts = text.replace("Packing now", "### Results by month\n\nPacking now")
@@ -616,6 +622,11 @@ class Templates(unittest.TestCase):
         moved = empty.replace("## Where the numbers", "  ## Where the numbers")
         self.assertEqual(run(moved)[0], 1)
         self.assertEqual(run(empty + "```text\n```\n")[0], 1)
+        example = (
+            text.split("## Where the numbers")[0] + "````markdown\n```sh\nls\n```\n"
+        )
+        example += "## Where the numbers come from\n\nLog\n````\n"
+        self.assertEqual(run(example)[0], 1)
         table = empty + "| Number | From |\n|---|---|\n"
         self.assertEqual(run(table)[0], 1)
         self.assertEqual(run(table + "| 12 | Packing log |\n")[0], 0)
