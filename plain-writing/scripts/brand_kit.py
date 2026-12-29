@@ -168,7 +168,19 @@ def _whole(path: Path) -> bool:
         magic = b"wOFF" if kind == ".woff" else b"wOF2"
         return data[:4] == magic and int.from_bytes(data[8:12], "big") == len(data)
     if kind in (".ttf", ".otf"):
-        return data[:4] in (b"\x00\x01\x00\x00", b"true", b"OTTO")
+        tables = int.from_bytes(data[4:6], "big")
+        # each 16-byte record ends with where its table starts and how long it is
+        records = [data[12 + 16 * i : 28 + 16 * i] for i in range(tables)]
+        return (
+            data[:4] in (b"\x00\x01\x00\x00", b"true", b"OTTO")
+            and tables > 0
+            and all(
+                len(r) == 16
+                and int.from_bytes(r[8:12], "big") + int.from_bytes(r[12:], "big")
+                <= len(data)
+                for r in records
+            )
+        )
     if kind == ".png":
         return b"IEND" in data[-64:]
     if kind in (".jpg", ".jpeg"):

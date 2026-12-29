@@ -40,7 +40,13 @@ def png() -> bytes:
     )
 
 
-TTF = b"\x00\x01\x00\x00font"
+TTF = (
+    b"\x00\x01\x00\x00\x00\x01"
+    + bytes(6)
+    + b"glyf"
+    + struct.pack(">III", 0, 28, 4)
+    + b"font"
+)
 WOFF2 = b"wOF2" + b"\x00\x01\x00\x00" + (12).to_bytes(4, "big")
 
 
@@ -221,6 +227,12 @@ class BrandKitTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "cannot read the size of logo"):
             brand_kit.find("example-shop")
         self.kit()
+        body = self.root / "_fonts" / "Body.ttf"
+        for cut in (4, 20, len(TTF) - 1):
+            body.write_bytes(TTF[:cut])
+            with self.assertRaisesRegex(ValueError, "font file is damaged"):
+                brand_kit.find("example-shop")
+        body.write_bytes(TTF)
         pointer = b"version https://git-lfs.github.com/spec/v1"
         (self.root / "_fonts" / "Head.woff2").write_bytes(pointer)
         with self.assertRaisesRegex(ValueError, "font file is damaged"):
