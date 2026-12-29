@@ -373,19 +373,23 @@ def show_date(value: str, lang: str) -> str:
     return f"{day.day} {MONTHS[lang][day.month - 1]} {year}"
 
 
-# How, by whom in general, and that it was done: none of these names a person.
-NOT_A_NAME = re.compile(
-    r"(?i)\b(?:approved|accepted|agreed|confirmed|reviewed|checked|signed|verbally|by|via|through"
-    r"|on|in|over|the|our|a(?=\s)|their|client|customer|lawyer|e-?mail|mail|phone|call|line|chat|message"
-    r"|letter|meeting|person|writing)\b"
-    r"|อนุมัติ|ยืนยัน|ตรวจ|ตกลง|แล้ว|ลูกค้า|ทนาย|ทาง|โดย|ผ่าน|อีเมล|เมล|ไลน์|โทรศัพท์|แชท|ข้อความ"
+# Somebody by name: a word with a capital letter that is not one of these, or a Thai title
+# and what follows it.
+NOT_A_NAME = (
+    r"(?:Approved|Accepted|Agreed|Confirmed|Reviewed|Checked|Signed|By|Via|Through|From|On|In"
+    r"|The|Our|Their|Client|Customer|Lawyer|E-?mail|Mail|Phone|Call|Line|LINE|Chat|Message"
+    r"|Letter|Meeting|Person|Writing|Owner|Legal|Team|Yes|OK|Ok|Verbally|A(?=\s))\b"
+)
+A_NAME = re.compile(
+    rf"\b(?!{NOT_A_NAME})[A-Z]"
+    r"|(?:คุณ|นาย|นาง|ดร\.|ทนาย|บริษัท|ร้าน|หจก\.)(?!\s*(?:ลูกค้า|ทาง|โดย|ผ่าน|ความ))\s*[\u0e01-\u0e4e]"
 )
 
 
 def approved(doc: Document, layout: str) -> bool:
     """The gate key says 'yes, <who>, <day>', like 'yes, Khun A by email, 2027-01-05'."""
     said = re.fullmatch(r"(?i)yes,\s*(.+?),\s*([\d-]+)", doc.meta_str(GATES[layout]))
-    if not said or not re.search(r"[^\W\d_]", NOT_A_NAME.sub("", said.group(1))):
+    if not said or not A_NAME.search(said.group(1)):
         return False
     day = _date(said.group(2))
     return bool(day and day <= dt.date.today())

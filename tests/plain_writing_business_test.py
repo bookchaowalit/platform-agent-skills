@@ -311,6 +311,8 @@ class Gates(unittest.TestCase):
             "yes, by email, 2020-01-02",
             "yes, approved by email, 2020-01-02",
             "yes, the client, 2020-01-02",
+            "yes, by email from the client, 2020-01-02",
+            "yes, ลูกค้าอนุมัติแล้ว, 2020-01-02",
             "yes, ทางอีเมล, 2020-01-02",
             "No, 2020-01-02",
             "Ms A has not answered, 2020-01-02",
@@ -350,6 +352,11 @@ class Gates(unittest.TestCase):
             "Governing law and disputes", "Applicable Law and Jurisdiction"
         )
         self.assertEqual(run(law)[0], 0)
+        for who in ("ทนาย ก", "คุณเอ ทางอีเมล", "Khun A"):
+            said = export_doc.parse_document(
+                f'---\nlegal_reviewed: "yes, {who}, 2020-01-04"\n---\n'
+            )
+            self.assertTrue(doc_business.approved(said, "contract"), who)
         done = 'legal_reviewed: "yes, A. Lawyer, 2020-01-04"'
         code, _, shown, _ = run(text.replace('legal_reviewed: ""', done))
         self.assertEqual(code, 0)
@@ -474,6 +481,7 @@ class Templates(unittest.TestCase):
         empty = text.split("The shop's own packing log")[0]
         self.assertEqual(run(empty)[0], 1)
         self.assertEqual(run(empty + "---\n")[0], 1)
+        self.assertEqual(run(empty + "```text\n```\n")[0], 1)
         table = empty + "| Number | From |\n|---|---|\n"
         self.assertEqual(run(table)[0], 1)
         self.assertEqual(run(table + "| 12 | Packing log |\n")[0], 0)
@@ -487,6 +495,9 @@ class Templates(unittest.TestCase):
     def test_word_file_keeps_real_brackets_apart_from_fields(self) -> None:
         text = CASE.format(approved="") + "\n> \\[company name\\] saves an hour.\n"
         _, _, shown, _ = run(text)
+        word = shown.split("\nWORD\n")[1]
+        self.assertEqual(check_writing.check_text(word, "case-study").verdict, "ready")
+        _, _, shown, _ = run(text.replace("company name", "**company name**"))
         word = shown.split("\nWORD\n")[1]
         self.assertEqual(check_writing.check_text(word, "case-study").verdict, "ready")
         blank = (TEMPLATES / "case-study.en.md").read_text(encoding="utf-8")

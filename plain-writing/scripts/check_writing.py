@@ -1063,6 +1063,7 @@ def check_empty_sections(text: str, findings: list[Finding], doc_type: str) -> N
     for line in text.splitlines():
         if re.match(r"\s*(```|~~~)", line):
             fence = not fence
+            continue  # the block counts by what is in it
         heading = None if fence else re.match(r"(#{1,4})\s+(.+)", line)
         if heading:
             heads.append((len(heading.group(1)), heading.group(2), False))

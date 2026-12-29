@@ -770,7 +770,7 @@ class DocxWriter:
                 pieces += [
                     f'<w:t xml:space="preserve">{x(part)}</w:t>'
                     for part in parts
-                    if part
+                    if part or chunk == "["  # never alone, so it can be told apart
                 ]
         return f"<w:r>{rpr}{''.join(pieces)}</w:r>"
 
