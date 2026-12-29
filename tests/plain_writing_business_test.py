@@ -122,11 +122,15 @@ class Sums(unittest.TestCase):
         result = bill("vat: 7\nwithholding: 5\nWork | 1 | 100.30")
         self.assertIn(("Withholding tax 5%", "-5.02"), result.totals)
 
+    def test_a_bill_already_paid_in_full_shows_zero(self) -> None:
+        result = bill("paid: 100\nwithholding: 3\nWork | 1 | 100")
+        self.assertEqual(result.totals[-1], ("Amount due", "0.00"))
+
     def test_a_quantity_may_carry_its_unit(self) -> None:
         for quantity in (
             "3",
             "3 A4 pages",
-            "3pages",
+            "3งวด",
             "3 งวด",
             "3 (sets)",
             "3 xylophones",
@@ -154,13 +158,16 @@ class Sums(unittest.TestCase):
             "Work | 1/2 hour | 100",
             "Work | 10-12 hours | 100",
             "Work | 2 x 3 pages | 100",
+            "Work | 1e3 units | 100",
+            "Work | 3k | 100",
             "Work | 1 | 1,00",
             "Work | 1",
             "vat: 107\nWork | 1 | 100",
             "tax: 7\nWork | 1 | 100",
             "vat: 7\nvat: 7\nWork | 1 | 100",
             "discount: 200\nWork | 1 | 100",
-            "paid: 100\nWork | 1 | 100",
+            "paid: 101\nWork | 1 | 100",
+            "Work | 0 | 100",
             "vat: 7",
         ):
             with self.subTest(text=text), self.assertRaises(ValueError):
@@ -220,6 +227,12 @@ class Invoice(unittest.TestCase):
                 self.assertEqual((code, shown), (2, ""))
                 self.assertIn(reason, err)
 
+    def test_payment_section_is_a_section_not_the_title(self) -> None:
+        text = invoice().replace("# Invoice\n", "# Invoice and payment terms\n")
+        self.assertEqual(run(text)[0], 0)
+        self.assertEqual(run(text.replace("## How to pay", "## Bank transfer"))[0], 0)
+        self.assertEqual(run(text.replace("## How to pay", "## Thank you"))[0], 1)
+
     def test_a_field_left_in_any_place_blocks_it(self) -> None:
         for old, new in (
             ("Sample Shop", '"[ชื่อลูกค้า]"'),
@@ -273,6 +286,9 @@ class Gates(unittest.TestCase):
         code, _, shown, _ = run(text.replace('legal_reviewed: ""', done))
         self.assertEqual(code, 0)
         self.assertNotIn("Draft for review", shown)
+        code, _, _, err = run(text + "\n- one more thing\n")
+        self.assertEqual(code, 2)
+        self.assertIn("signatures", err)
         code, _, _, err = run(re.sub(r"signoff: .*\n", "", text))
         self.assertEqual(code, 2)
         self.assertIn("signoff", err)

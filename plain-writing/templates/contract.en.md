@@ -84,7 +84,7 @@ This agreement covers the project [project name]. Quotation [number] is attached
 
 7.1 Each side keeps the other's private information secret during the agreement and for [number] years after it, unless it is already public or the law requires disclosure.
 
-7.2 Before real personal data is used, both sides sign a data processing agreement.
+7.2 When the work needs real personal data, a data processing agreement is attached to this one, and work starts after both sides have signed it.
 
 7.3 The provider deletes the client's real data from its own machines within [number] days of the end of the work.
 
