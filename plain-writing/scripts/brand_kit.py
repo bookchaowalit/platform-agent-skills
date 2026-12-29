@@ -161,6 +161,21 @@ def _names(data: dict[str, object], key: str) -> list[str]:
     return [str(v).strip() for v in value]
 
 
+def _whole(path: Path) -> bool:
+    """The file is what its name says and is not cut short (or a Git LFS pointer)."""
+    data, kind = path.read_bytes(), path.suffix.lower()
+    if kind in (".woff", ".woff2"):
+        magic = b"wOFF" if kind == ".woff" else b"wOF2"
+        return data[:4] == magic and int.from_bytes(data[8:12], "big") == len(data)
+    if kind in (".ttf", ".otf"):
+        return data[:4] in (b"\x00\x01\x00\x00", b"true", b"OTTO")
+    if kind == ".png":
+        return b"IEND" in data[-64:]
+    if kind in (".jpg", ".jpeg"):
+        return b"\xff\xd9" in data[-64:]
+    return True
+
+
 def _file(folder: Path, value: str, types: tuple[str, ...], key: str) -> Path:
     """A file of the kit; it may sit beside the kit folder (shared fonts), not further out."""
     path = (folder / value).resolve()
@@ -170,6 +185,8 @@ def _file(folder: Path, value: str, types: tuple[str, ...], key: str) -> Path:
         raise ValueError(f"{key} must be one of {', '.join(types)}, got {value!r}")
     if not path.is_file():
         raise ValueError(f"{key} not found: {path}")
+    if not _whole(path):
+        raise ValueError(f"{key} is damaged: {value}")
     if types != tuple(FONT_TYPES) and logo_ratio(path) is None:
         raise ValueError(f"cannot read the size of {key}: {value}")
     return path
@@ -290,8 +307,12 @@ def find(brand: str) -> Kit | None:
         raise ValueError(f"brand {brand!r} matches more than one kit: {ids}")
     if matches:
         return load(matches[0])
-    if unread:  # this could be the brand that was asked for
-        load(unread[0])
+    for folder in unread:  # this could be the brand that was asked for
+        print(
+            f"คำเตือน: อ่านชุดแบรนด์ {folder.name} ไม่ได้ และไม่พบชุดของ {brand!r} "
+            "เอกสารนี้จึงใช้หน้าตาปกติ",
+            file=sys.stderr,
+        )
     return None
 
 

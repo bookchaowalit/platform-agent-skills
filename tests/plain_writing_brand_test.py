@@ -40,6 +40,10 @@ def png() -> bytes:
     )
 
 
+TTF = b"\x00\x01\x00\x00font"
+WOFF2 = b"wOF2" + b"\x00\x01\x00\x00" + (12).to_bytes(4, "big")
+
+
 class BrandKitTest(unittest.TestCase):
     def setUp(self) -> None:
         temp = tempfile.TemporaryDirectory()
@@ -53,8 +57,8 @@ class BrandKitTest(unittest.TestCase):
         self.addCleanup(env.stop)
         fonts = self.root / "_fonts"
         fonts.mkdir()
-        for name in ("Head.woff2", "Body.ttf"):
-            (fonts / name).write_bytes(b"font")
+        (fonts / "Head.woff2").write_bytes(WOFF2)
+        (fonts / "Body.ttf").write_bytes(TTF)
         self.kit()
 
     def kit(self, folder: str = "example-shop", **changes: object) -> Path:
@@ -198,23 +202,35 @@ class BrandKitTest(unittest.TestCase):
         (self.root / "example-shop" / "kit.json").write_text("{", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "brand kit example-shop"):
             brand_kit.find("example-shop")
-        with self.assertRaisesRegex(ValueError, "brand kit example-shop"):
-            brand_kit.find("Example Shop")
+        err = io.StringIO()
+        with redirect_stderr(err):
+            self.assertIsNone(brand_kit.find("Example Shop"))
+        self.assertIn("example-shop", err.getvalue())
 
     def test_logo_files_are_read_before_use(self) -> None:
         self.kit(logo=None)
         with self.assertRaisesRegex(ValueError, "needs a logo"):
             brand_kit.find("example-shop")
         folder = self.kit()
-        (folder / "logo.png").write_bytes(b"not a picture")
-        with self.assertRaisesRegex(ValueError, "cannot read the size of logo_docx"):
+        for data in (b"not a picture", png()[:30]):
+            (folder / "logo.png").write_bytes(data)
+            with self.assertRaisesRegex(ValueError, "logo_docx is damaged"):
+                brand_kit.find("example-shop")
+        folder = self.kit()
+        (folder / "logo.svg").write_text("<svg/>", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "cannot read the size of logo"):
+            brand_kit.find("example-shop")
+        self.kit()
+        pointer = b"version https://git-lfs.github.com/spec/v1"
+        (self.root / "_fonts" / "Head.woff2").write_bytes(pointer)
+        with self.assertRaisesRegex(ValueError, "font file is damaged"):
             brand_kit.find("example-shop")
 
     def test_the_example_in_the_docstring_works(self) -> None:
         text = (brand_kit.__doc__ or "").split("kit.json:\n", 1)[1]
         data = json.JSONDecoder().raw_decode(text[text.index("{") :])[0]
         for font in data["font_files"]:
-            (self.root / "_fonts" / Path(font["file"]).name).write_bytes(b"font")
+            (self.root / "_fonts" / Path(font["file"]).name).write_bytes(WOFF2)
         self.kit(**data)
         self.assertIsNotNone(brand_kit.find("example-shop"))
 
