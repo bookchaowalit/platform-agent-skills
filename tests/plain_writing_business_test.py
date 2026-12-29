@@ -1,0 +1,277 @@
+"""Tests for invoices, contracts and case studies: the sums, the rules and the templates."""
+
+from __future__ import annotations
+
+import io
+import json
+import re
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from decimal import Decimal
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "plain-writing" / "scripts"))
+
+import check_writing
+import doc_business
+import doc_model
+import export_doc
+
+TEMPLATES = ROOT / "plain-writing" / "templates"
+INVOICE = """---
+doc_type: invoice
+lang: en
+title: Invoice
+doc_id: INV-2027-001
+date: 2027-01-05
+due: 2027-01-12
+seller: [Example Studio, 1 Sample Road]
+client: [Sample Shop, 2 Sample Road]
+{extra}---
+
+# Invoice
+
+```items
+{items}
+```
+
+## How to pay
+
+Transfer to the account in the contract.
+"""
+CASE = """---
+doc_type: case-study
+lang: en
+title: Orders are packed the same day
+client: a sample shop
+client_approved: "{approved}"
+---
+
+# Orders are packed the same day
+
+## The problem
+
+Orders were copied by hand.
+
+## What we did
+
+We joined the shop and the packing list.
+
+## The result
+
+Packing now takes one hour.
+
+## Where the numbers come from
+
+The shop's own packing log. This is the evidence for the hour above.
+"""
+
+
+def run(text: str, *args: str) -> tuple[int, dict, str, str]:
+    """Exit code, JSON summary, page HTML and the error text of one export."""
+    with tempfile.TemporaryDirectory() as folder:
+        source = Path(folder) / "doc.md"
+        source.write_text(text, encoding="utf-8")
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = export_doc.main([str(source), "--to", "html,docx", "--json", *args])
+        page = Path(folder) / "doc.html"
+        shown = page.read_text(encoding="utf-8") if page.is_file() else ""
+        word = Path(folder) / "doc.docx"
+        if word.is_file():
+            shown += "\nWORD\n" + check_writing.read_docx(word)
+        return code, json.loads(out.getvalue() or "{}"), shown, err.getvalue()
+
+
+def bill(text: str, lang: str = "en") -> doc_business.Bill:
+    return doc_business.bill(doc_model.parse_items(text), lang)
+
+
+def invoice(items: str = "Site | 1 | 100", extra: str = "") -> str:
+    return INVOICE.format(items=items, extra=extra)
+
+
+class Sums(unittest.TestCase):
+    def test_every_total_comes_from_the_lines(self) -> None:
+        result = bill(
+            "discount: 500\nvat: 7\nwithholding: 3\nDesign | 1 job | 12,000\nPages | 3 | 1,500.50"
+        )
+        self.assertEqual([x.amount for x in result.lines], ["12,000.00", "4,501.50"])
+        self.assertEqual(
+            result.totals,
+            [
+                ("Subtotal", "16,501.50"),
+                ("Discount", "-500.00"),
+                ("After discount", "16,001.50"),
+                ("VAT 7%", "1,120.11"),
+                ("Total", "17,121.61"),
+                ("Withholding tax 3%", "-480.05"),
+                ("Net transfer", "16,641.56"),
+            ],
+        )
+
+    def test_withholding_counts_only_what_is_paid_now(self) -> None:
+        result = bill("paid: 5350\nvat: 7\nwithholding: 3\nWork | 1 | 10,000")
+        self.assertEqual(result.due, Decimal("5350.00"))
+        self.assertIn(("Withholding tax 3%", "-150.00"), result.totals)
+
+    def test_half_a_cent_rounds_up_and_yen_has_no_cents(self) -> None:
+        self.assertEqual(bill("Hours | 1.5 | 0.35").due, Decimal("0.53"))
+        self.assertEqual(bill("currency: JPY\nWork | 3 | 1000").due, Decimal(3000))
+
+    def test_a_blank_line_shows_no_total(self) -> None:
+        result = bill("Work | 2 | [price]\nMore | 1 | 100")
+        self.assertIsNone(result.due)
+        self.assertEqual(result.totals, [("Total", "worked out for you")])
+
+    def test_wrong_input_is_refused(self) -> None:
+        for text in (
+            "Work | 1 | twelve",
+            "Work | one | 100",
+            "Work | 1 | 1,00",
+            "Work | 1",
+            "vat: 107\nWork | 1 | 100",
+            "tax: 7\nWork | 1 | 100",
+            "vat: 7\nvat: 7\nWork | 1 | 100",
+            "discount: 200\nWork | 1 | 100",
+            "paid: 100\nWork | 1 | 100",
+            "vat: 7",
+        ):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                bill(text)
+
+    def test_baht_in_words(self) -> None:
+        for amount, words in (
+            ("1", "หนึ่งบาทถ้วน"),
+            ("11", "สิบเอ็ดบาทถ้วน"),
+            ("21.50", "ยี่สิบเอ็ดบาทห้าสิบสตางค์"),
+            ("101", "หนึ่งร้อยเอ็ดบาทถ้วน"),
+            ("12500", "หนึ่งหมื่นสองพันห้าร้อยบาทถ้วน"),
+            ("1000001", "หนึ่งล้านเอ็ดบาทถ้วน"),
+            ("11000000", "สิบเอ็ดล้านบาทถ้วน"),
+            ("0.25", "ยี่สิบห้าสตางค์"),
+        ):
+            with self.subTest(amount=amount):
+                self.assertEqual(doc_business.baht_text(Decimal(amount)), words)
+
+
+class Invoice(unittest.TestCase):
+    def test_pdf_page_and_word_carry_the_same_amounts(self) -> None:
+        code, result, shown, err = run(invoice("Site & shop | 2 | 1,250"))
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(result["layout"], "invoice")
+        page, word = shown.split("\nWORD\n")
+        for text in ("INV-2027-001", "12 January 2027", "Sample Shop", "2,500.00"):
+            self.assertIn(text, page)
+            self.assertIn(text, word)
+        self.assertIn("Site &amp; shop", page)
+
+    def test_thai_shows_the_buddhist_year_and_words(self) -> None:
+        code, _, shown, err = run(invoice().replace("lang: en", "lang: th"))
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(shown.count("12 มกราคม 2570"), 2)
+        self.assertEqual(shown.count("รวมทั้งสิ้น: หนึ่งร้อยบาทถ้วน"), 2)
+
+    def test_vat_needs_a_registered_seller(self) -> None:
+        code, _, _, err = run(invoice("vat: 7\nSite | 1 | 100"))
+        self.assertEqual(code, 2)
+        self.assertIn("VAT-registered", err)
+        extra = "vat_registered: yes\n"
+        self.assertEqual(run(invoice("vat: 7\nSite | 1 | 100", extra))[0], 0)
+
+    def test_missing_or_wrong_facts_stop_it(self) -> None:
+        good = invoice()
+        for old, new, reason in (
+            ("doc_id: INV-2027-001\n", "", "doc_id"),
+            ("due: 2027-01-12", "due: 2027-01-01", "before"),
+            ("due: 2027-01-12", "due: 12/01/2027", "2027-01-31"),
+            ("doc_id: INV-2027-001", "doc_id: [INV-1]", "quotes"),
+            ("title: Invoice", "title: Tax Invoice", "legal form"),
+            ("```items", "```text", "items block"),
+        ):
+            with self.subTest(new=new):
+                code, _, shown, err = run(good.replace(old, new))
+                self.assertEqual((code, shown), (2, ""))
+                self.assertIn(reason, err)
+
+    def test_a_field_left_in_any_place_blocks_it(self) -> None:
+        for old, new in (
+            ("Sample Shop", '"[ชื่อลูกค้า]"'),
+            ("Site | 1 | 100", "[งาน] | 1 | 100"),
+            ("the account in the contract", "[เลขที่บัญชี]"),
+        ):
+            with self.subTest(new=new):
+                code, result, shown, _ = run(invoice().replace(old, new))
+                self.assertEqual((code, shown), (1, ""))
+                self.assertTrue(result["blocked"])
+
+
+class Gates(unittest.TestCase):
+    def test_case_study_is_a_draft_until_the_client_agrees(self) -> None:
+        for value in ("", "yes", "2020-01-02", "Ms A by email, 2999-01-01"):
+            with self.subTest(value=value):
+                code, _, shown, _ = run(CASE.format(approved=value))
+                self.assertEqual(code, 0)
+                self.assertEqual(shown.count("Do not publish"), 2)
+        code, _, shown, _ = run(CASE.format(approved="Ms A by email, 2020-01-02"))
+        self.assertEqual(code, 0)
+        self.assertNotIn("Do not publish", shown)
+        self.assertNotIn("Ms A", shown)
+
+    def test_case_study_without_a_source_is_blocked(self) -> None:
+        text = CASE.format(approved="").split("## Where the numbers")[0]
+        self.assertEqual(run(text)[0], 1)
+
+    def test_contract_is_a_draft_until_a_lawyer_has_read_it(self) -> None:
+        text = (TEMPLATES / "contract.en.md").read_text(encoding="utf-8")
+        text = text.replace("status: template\n", "")
+        text = re.sub(r'date: "\[[^"]*"', "date: 2027-01-05", text)
+        text = re.sub(r"\[(?!Service provider)[^\]\n]+\]", "ten", text)
+        code, _, shown, err = run(text)
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("No legal review yet", shown)
+        done = 'legal_reviewed: "A. Lawyer, 2020-01-04"'
+        code, _, shown, _ = run(text.replace('legal_reviewed: ""', done))
+        self.assertEqual(code, 0)
+        self.assertNotIn("Draft for review", shown)
+        code, _, _, err = run(re.sub(r"signoff: .*\n", "", text))
+        self.assertEqual(code, 2)
+        self.assertIn("signoff", err)
+
+
+class Templates(unittest.TestCase):
+    def test_every_blank_template_exports_with_its_own_layout(self) -> None:
+        names = sorted(p.name for p in TEMPLATES.glob("*.md"))
+        self.assertEqual(len(names), 6)
+        for name in names:
+            with self.subTest(name=name):
+                text = (TEMPLATES / name).read_text(encoding="utf-8")
+                code, result, shown, err = run(text)
+                self.assertEqual((code, err), (0, ""))
+                self.assertEqual(result["layout"], name.split(".")[0])
+                self.assertEqual(result["check"]["type"], "template")
+                label = "แม่แบบ:" if ".th." in name else "Template:"
+                self.assertEqual(shown.count(label), 2)
+
+    def test_every_template_has_the_sections_its_type_needs(self) -> None:
+        for path in sorted(TEMPLATES.glob("*.md")):
+            with self.subTest(name=path.name):
+                text = path.read_text(encoding="utf-8")
+                report = check_writing.check_text(text, path.name.split(".")[0])
+                rules = {f.rule for f in report.findings}
+                self.assertNotIn("missing-section", rules)
+
+    def test_a_template_cannot_go_out_unfilled(self) -> None:
+        for path in sorted(TEMPLATES.glob("*.md")):
+            with self.subTest(name=path.name):
+                text = path.read_text(encoding="utf-8")
+                code, _, shown, _ = run(text.replace("status: template\n", ""))
+                self.assertIn(code, (1, 2))
+                self.assertEqual(shown, "")
+
+
+if __name__ == "__main__":
+    unittest.main()

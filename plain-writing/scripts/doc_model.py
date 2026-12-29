@@ -5,7 +5,7 @@ One model feeds both exporters in export_doc.py, so the DOCX and the PDF of a
 document always carry the same headings, lists and tables. Covers YAML
 frontmatter (flat keys and lists), ATX headings, paragraphs, nested bullet,
 numbered and task lists, pipe tables, block quotes, fenced code (mermaid
-kept as a diagram, kpi and chart as number cards and charts), images on their
+kept as a diagram, kpi and chart as number cards and charts, items as a bill), images on their
 own line, rules and page breaks (<!-- pagebreak -->). Inline: bold, italic, code, links and line breaks.
 Standard library only.
 """
@@ -132,6 +132,14 @@ class Rule(Block):
 @dataclass
 class PageBreak(Block):
     pass
+
+
+@dataclass
+class Items(Block):
+    """What is charged for; doc_business.py works out the amounts."""
+
+    rows: list[tuple[str, str, str]]  # description, quantity, price of one
+    settings: dict[str, str]
 
 
 @dataclass
@@ -448,6 +456,7 @@ def _parse_table(lines: list[str], i: int) -> tuple[Table, int]:
 
 CHART_KINDS = ("bar", "column", "line")
 CHART_KEYS = ("type", "title", "unit", "note", "compare", "mark")
+ITEM_KEYS = ("currency", "discount", "vat", "withholding", "paid")
 NO_VALUE = ("", "-", "\u2013", "\u2014")
 
 
@@ -467,6 +476,31 @@ def parse_kpi(text: str) -> Kpi:
     if not 1 <= len(cards) <= 8:
         raise ValueError(f"a kpi block takes 1 to 8 cards, got {len(cards)}")
     return Kpi(cards)
+
+
+def parse_items(text: str) -> Items:
+    """Settings (vat: 7), then one line each: description | quantity | unit price."""
+    settings: dict[str, str] = {}
+    rows = []
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        pair = re.fullmatch(r"\s*([a-z_]+)\s*:\s*([^|]+?)\s*", line)
+        if pair:
+            key = pair.group(1)
+            if key not in ITEM_KEYS or key in settings:
+                raise ValueError(f"items setting {key!r} is unknown or given twice")
+            settings[key] = pair.group(2)
+            continue
+        cells = [plain(parse_inline(c)) for c in split_row(line)]
+        if len(cells) != 3 or not all(cells):
+            raise ValueError(
+                f"items line needs 'description | quantity | unit price', got {line!r}"
+            )
+        rows.append((cells[0], cells[1], cells[2]))
+    if not rows:
+        raise ValueError("items block has no lines")
+    return Items(rows, settings)
 
 
 def _chart_number(cell: str, title: str) -> float | None:
@@ -566,6 +600,8 @@ def parse_blocks(body: str) -> list[Block]:
                 blocks.append(parse_kpi(text))
             elif lang == "chart":
                 blocks.append(parse_chart(text))
+            elif lang == "items":
+                blocks.append(parse_items(text))
             else:
                 blocks.append(Code(text, lang))
             i += 1
@@ -663,6 +699,9 @@ def block_text(blocks: list[Block]) -> str:
             out.extend(f"{c.value} {c.label} {c.change}" for c in block.cards)
         elif isinstance(block, Chart):
             out.extend([block.title, block.note, *block.labels, *block.names])
+        elif isinstance(block, Items):
+            out.extend(cell for row in block.rows for cell in row)
+            out.extend(block.settings.values())
     return "\n".join(out)
 
 

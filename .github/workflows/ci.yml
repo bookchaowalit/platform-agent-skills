@@ -31,6 +31,7 @@ jobs:
         python tests/plain_writing_export_test.py
         python tests/plain_writing_visuals_test.py
         python tests/plain_writing_brand_test.py
+        python tests/plain_writing_business_test.py
         python tests/vendor_preview_bind_test.py
         python tests/mcp_auth_header_test.py
         python tests/design_direction_test.py

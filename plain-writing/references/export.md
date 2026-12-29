@@ -28,6 +28,8 @@ The type comes from `--type`, else frontmatter `doc_type` (or `type`), else
 | `template` | Cover, labelled template | as above; `[placeholders]` allowed | `template` |
 | `memo`, `status` | Memo heading: To, From, CC, Date, Subject | body, no cover | same |
 | `generic` | Title | body | `generic` |
+| `invoice`, `contract` | Number, dates, both sides | body, signatures | same; `template` when `status: template` |
+| `case-study` | Title, client details | body | as above |
 
 `email` and `post` are not exported; they are sent as text.
 
@@ -87,6 +89,46 @@ are listed at the top of `scripts/brand_kit.py`. Rules:
 - The DOCX names the kit's fonts but does not carry them: a reader without them
   sees a substitute. Send the PDF when the look matters. `logo_docx` is the PNG
   for Word, which cannot take the SVG.
+
+## Invoices, contracts and case studies
+
+Copy a blank one from `templates/` (`invoice`, `contract`, `case-study`, each
+`.th.md` and `.en.md`), fill every `[field]`, delete `status: template`, export.
+A `[field]` left anywhere, also in the settings at the top, blocks the file.
+Quote a field in the settings: `doc_id: "[number]"`.
+
+| Key | Used for |
+|---|---|
+| `seller`, `client` | Lists, one line of the address block each; the first line is the name |
+| `doc_id`, `date`, `due` | Number and dates, written `2027-01-31`; Thai files show the Buddhist year |
+| `vat_registered: yes` | Allows `vat` in the bill. Only for a seller who is registered |
+| `legal_reviewed: "A. Lawyer, 2027-01-04"` | Contract: who read it and when. Without a name and a past date the file says draft |
+| `client_approved: "Ms A by email, 2027-01-04"` | Case study: who allowed it. Without it the file says do not publish. Neither value is printed |
+| `industry`, `service`, `period` | Case study details |
+
+````markdown
+```items
+currency: THB
+discount: 500
+withholding: 3
+Website, payment 1 of 3 (50%) | 1 job | 30,000
+Extra pages | 3 pages | 1,500
+```
+````
+
+`items`: settings first, then `description | quantity | unit price`. The export
+works out every amount and total, so never type them. Settings, all optional:
+`currency` (THB), `discount` and `paid` (amounts), `vat` and `withholding`
+(percent). Withholding is taken on the part of this payment before VAT. Look the
+rates up at the Revenue Department; the tool does not know them. For work paid
+in stages, bill the stage as one line. Amounts typed into the DOCX afterwards are
+not recalculated: change the Markdown and export again.
+
+The invoice layout is not a tax invoice or a receipt, and a title that says so
+stops the export. An issued invoice is not edited: cancel it and issue a new
+number. The contract text is a starting point that a lawyer has not read. A case
+study uses the client's real name, words and numbers only with permission, and
+says where each number comes from.
 
 ## Number cards and charts
 

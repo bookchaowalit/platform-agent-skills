@@ -45,6 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import brand_kit
 import check_pdf
 import check_writing
+import doc_business
 import doc_charts
 from doc_model import (
     Block,
@@ -53,6 +54,7 @@ from doc_model import (
     Document,
     Heading,
     Image,
+    Items,
     Kpi,
     ListBlock,
     PageBreak,
@@ -68,7 +70,16 @@ from doc_model import (
 )
 from image_files import image_size, logo_ratio
 
-LAYOUT_TYPES = ("report", "proposal", "pack", "memo", "status", "generic", "template")
+LAYOUT_TYPES = (
+    "report",
+    "proposal",
+    "pack",
+    "memo",
+    "status",
+    "generic",
+    *doc_business.TYPES,
+    "template",
+)
 COVER_TYPES = {"report", "proposal", "pack", "template"}
 MEMO_TYPES = {"memo", "status"}
 DEFAULT_COLOR = "#1f4e79"
@@ -182,7 +193,12 @@ class Prepared:
 def resolve_types(doc: Document, requested: str | None) -> tuple[str, str]:
     """Return (layout, checker type) from --type, then frontmatter."""
     status = doc.meta_str("status").lower()
-    value = (requested or doc.meta_str("doc_type", "type") or "").lower()
+    own = doc.meta_str("doc_type", "type").lower()
+    value = (requested or own).lower()
+    if value in doc_business.TYPES:
+        return value, "template" if status == "template" else value
+    if requested == "template" and own in doc_business.TYPES:
+        return own, "template"
     if requested == "template" or (not requested and status == "template"):
         return "template", "template"
     if value in ("email", "post"):
@@ -209,9 +225,13 @@ def prepare(doc: Document, opts: Options) -> Prepared:
     short = re.sub(r"^.{1,60}?\s+[\u2014-]\s+", "", title, count=1)
     status = doc.meta_str("status")
     label = ""
-    if opts.layout == "template":
+    is_draft = status.lower() in DRAFT_STATUSES
+    held = ""  # why a contract, invoice or case study may not go out yet
+    if opts.layout in doc_business.TYPES:
+        held = doc_business.draft_note(doc, opts.layout, opts.lang, is_draft)
+    if opts.check_type == "template":
         label = labels["template"]
-    elif status.lower() in DRAFT_STATUSES:
+    elif is_draft or held:
         label = labels["draft"]
     doc_id = doc.meta_str("doc_id", "document_id", "id")
     version = doc.meta_str("version").lstrip("vV")
@@ -219,8 +239,10 @@ def prepare(doc: Document, opts: Options) -> Prepared:
         p for p in (doc_id, f"v{version}" if version else "", label) if p
     )
     note = doc.meta_str("note")
-    if not note and opts.layout == "template":
+    if opts.check_type == "template" and (not note or held):
         note = labels["template_note"]
+    elif held:
+        note = held
     elif not note and label == labels["draft"]:
         note = labels["draft_note"]
     meta_rows = [
@@ -362,6 +384,8 @@ def html_block(block: Block, p: Prepared, state: dict[str, bool]) -> str:
         return doc_charts.kpi_html(block)
     if isinstance(block, Chart):
         return doc_charts.chart_html(block, p.opts.color, p.labels)
+    if isinstance(block, Items):
+        return doc_business.items_html(block, p.opts.lang)
     if isinstance(block, Code):
         if block.lang == "mermaid":
             state["mermaid"] = True
@@ -455,6 +479,12 @@ def render_html(p: Prepared) -> str:
             f'<header class="memo">{brand}<h1 class="doc-h1">{html.escape(p.title)}</h1>'
             f'<table class="memo-meta">{rows}</table></header>'
         )
+    elif opts.layout in doc_business.TYPES:
+        parts.append(
+            doc_business.head_html(
+                p.doc, opts.layout, opts.lang, p.title, brand, p.note
+            )
+        )
     else:
         parts.append(f'{brand}<h1 class="doc-h1">{html.escape(p.title)}</h1>')
     if p.toc:
@@ -543,7 +573,7 @@ hr{{border:none;border-top:1px solid var(--line);margin:18px 0}}
 .sig div{{margin:4px 0}} .sig .line{{margin-top:10mm}} .sig .role{{font-weight:700}}
 a{{color:var(--brand)}}
 .logo{{display:block;height:auto;width:auto;max-height:20mm;max-width:70mm;margin-bottom:10px}}
-{doc_charts.CSS}"""
+{doc_charts.CSS}{doc_business.CSS}"""
     mermaid = ""
     if state["mermaid"]:
         mermaid = (
@@ -935,7 +965,11 @@ class DocxWriter:
         if isinstance(block, Heading):
             return self.heading(block)
         if isinstance(block, Paragraph):
-            return self.para(self.spans(block.spans))
+            # The signatures must not stand on a page without the contract's words.
+            last = self.p.signoff and block is self.p.body[-1]
+            return self.para(
+                self.spans(block.spans), "", "<w:keepNext/>" if last else ""
+            )
         if isinstance(block, ListBlock):
             return self.list_block(block)
         if isinstance(block, Table):
@@ -944,6 +978,10 @@ class DocxWriter:
             return "".join(
                 self.block(b) for b in doc_charts.as_blocks(block, self.p.labels)
             )
+        if isinstance(block, Items):
+            table, said = doc_business.items_table(block, self.p.opts.lang)
+            words = self.para(self.run(said), "", '<w:jc w:val="right"/>')
+            return self.table(table) + (words if said else "")
         if isinstance(block, Quote):
             return "".join(
                 self.para(self.spans(par), "Quote") for par in block.paragraphs
@@ -1071,6 +1109,7 @@ class DocxWriter:
                 out.append(self.kv_table(p.memo_rows, 1500, self.text_w - 1500, False))
             out.append(self.para("", "Rule"))
         else:
+            business = opts.layout in doc_business.TYPES
             out.append(self.logo())
             if opts.brand:
                 out.append(
@@ -1085,6 +1124,8 @@ class DocxWriter:
                     )
                 )
             out.append(self.para(self.run(p.title), "Title"))
+            if business:
+                out.append(self.business_head())
         if p.toc:
             out.append(self.para(self.run(p.labels["contents"]), "TOCHeading"))
             for index, heading in enumerate(p.toc):
@@ -1108,6 +1149,25 @@ class DocxWriter:
                     self.para(begin + link + end, f"TOC{p.section_level(heading)}")
                 )
             out.append(self.page_break())
+        return "".join(out)
+
+    def business_head(self) -> str:
+        """Number, dates and the two sides of an invoice or a contract."""
+        p, layout, lang = self.p, self.p.opts.layout, self.p.opts.lang
+        out = []
+        subtitle = p.doc.meta_str("subtitle", "description")
+        if subtitle:
+            out.append(self.para(self.run(subtitle), "Subtitle"))
+        rows = doc_business.head_rows(p.doc, layout, lang)
+        if rows:
+            out.append(self.kv_table(rows, 2100, self.text_w - 2100, False))
+        if p.note:
+            out.append(self.para(self.run(p.note, bold=True, color="B42318")))
+        for label, lines in doc_business.parties(p.doc, layout, lang):
+            out.append(self.para("", "Spacer"))
+            sides = [(label, lines[0]), *(("", line) for line in lines[1:])]
+            out.append(self.kv_table(sides, 2100, self.text_w - 2100, False))
+        out.append(self.para("", "Rule"))
         return "".join(out)
 
     def signoff(self) -> str:
@@ -1147,7 +1207,7 @@ class DocxWriter:
             for s in ("top", "left", "bottom", "right", "insideH", "insideV")
         )
         return (
-            self.para("", "Spacer")
+            self.para("", "Spacer", "<w:keepNext/>")
             + f'<w:tbl><w:tblPr><w:tblW w:w="{half * 2}" w:type="dxa"/><w:tblBorders>{nil}</w:tblBorders>'
             '<w:tblLayout w:type="fixed"/></w:tblPr>'
             f'<w:tblGrid><w:gridCol w:w="{half}"/><w:gridCol w:w="{half}"/></w:tblGrid>{rows}</w:tbl>'
@@ -1584,6 +1644,19 @@ def check_visual_words(doc: Document, report: check_writing.Report, kind: str) -
     )
     found: list[check_writing.Finding] = []
     check_writing.check_ready(check_writing.split_lines(text), found, kind)
+    if kind in doc_business.TYPES:
+        left = doc_business.leftovers(doc, block_text(doc.blocks))
+        if left:
+            found = [
+                check_writing.Finding(
+                    "placeholder",
+                    "high",
+                    0,
+                    f"ยังมีช่องในวงเล็บเหลี่ยมที่ไม่ได้กรอก {len(left)} ช่อง",
+                    "กรอกข้อมูลจริงให้ครบ หรือลบบรรทัดที่ไม่ใช้",
+                    ", ".join(left[:3])[:90],
+                )
+            ]
     for finding in found:
         finding.line = 0
     if found:
@@ -1605,6 +1678,10 @@ def export(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
         "brand_kit": opts.kit.id if opts.kit else None,
         "outputs": [],
     }
+    if opts.layout in doc_business.TYPES:
+        doc_business.validate(
+            doc, doc.blocks, opts.layout, opts.lang, opts.check_type == "template"
+        )
     report = check_writing.check_text(text, opts.check_type, str(source))
     check_visual_words(doc, report, opts.check_type)
     result["check"] = {

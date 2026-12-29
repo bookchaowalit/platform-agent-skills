@@ -35,9 +35,21 @@ DOC_TYPES = (
     "email",
     "status",
     "post",
+    "invoice",
+    "contract",
+    "case-study",
     "template",
 )
-OUTWARD_TYPES = {"report", "proposal", "memo", "email", "status", "post"}
+OUTWARD_TYPES = {
+    "report",
+    "proposal",
+    "memo",
+    "email",
+    "status",
+    "post",
+    "invoice",
+    "case-study",
+}
 
 THAI_CHAR = re.compile(r"[฀-๿]")
 LATIN_WORD = re.compile(r"[A-Za-z][A-Za-z'\u2019-]*")
@@ -415,6 +427,31 @@ SHAPES: dict[str, dict[str, list[str]]] = {
             "ปัญหา",
             "ความเสี่ยง",
             "ต้องการความช่วยเหลือ",
+        ],
+    },
+    "invoice": {"payment": ["payment", "how to pay", "ชำระ", "การโอน"]},
+    "contract": {
+        "scope": ["scope", "services", "ขอบเขต"],
+        "payment": ["fee", "payment", "ค่าบริการ", "ค่าจ้าง", "ชำระ"],
+        "acceptance": ["acceptance", "ตรวจรับ"],
+        "ownership": ["intellectual property", "ownership", "ทรัพย์สินทางปัญญา", "ลิขสิทธิ์"],
+        "confidentiality": ["confidential", "ความลับ"],
+        "liability": ["liability", "ความรับผิด"],
+        "termination": ["termination", "ending", "ยกเลิก", "เลิกสัญญา"],
+        "law": ["governing law", "dispute", "ข้อพิพาท", "กฎหมายที่ใช้"],
+    },
+    "case-study": {
+        "problem": ["problem", "challenge", "before", "ปัญหา", "โจทย์", "ก่อนเริ่ม"],
+        "work": ["what we did", "solution", "work", "สิ่งที่ทำ", "วิธีแก้", "วิธีทำ"],
+        "result": ["result", "outcome", "ผล"],
+        "evidence": [
+            "source",
+            "numbers come from",
+            "evidence",
+            "measured",
+            "ที่มา",
+            "หลักฐาน",
+            "วัดจาก",
         ],
     },
 }
