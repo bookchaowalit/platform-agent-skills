@@ -135,6 +135,7 @@ class Sums(unittest.TestCase):
         for quantity in (
             "3",
             "3 pages",
+            "3 m\u00b2",
             "3งวด",
             "3kg",
             "3g",
@@ -403,6 +404,9 @@ class Templates(unittest.TestCase):
         text = CASE.format(approved="")
         empty = text.split("The shop's own packing log")[0]
         self.assertEqual(run(empty)[0], 1)
+        self.assertEqual(run(empty + "---\n")[0], 1)
+        tools = text.replace("Where the numbers come from", "Open-source tools")
+        self.assertEqual(run(tools)[0], 1)
         self.assertEqual(run(empty + "```kpi\n1 | log\n```\n")[0], 0)
 
     def test_word_file_keeps_real_brackets_apart_from_fields(self) -> None:

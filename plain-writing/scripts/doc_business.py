@@ -190,7 +190,13 @@ def bill(block: Items, lang: str) -> Bill:
     lines, amounts = [], []
     for description, quantity, price in block.rows:
         count = QUANTITY.fullmatch(quantity)
-        if count and any(c.isnumeric() for c in quantity[count.end(1) :]):
+        if (
+            count
+            and any(
+                c.isnumeric() and c not in "\u00b2\u00b3"  # square and cubic metres
+                for c in quantity[count.end(1) :]
+            )
+        ):
             count = None  # 3\u00bd hours
         if not count and not LEFTOVER.search(quantity):
             raise ValueError(

@@ -817,10 +817,9 @@ def check_english(
 
 def _sections_missing(headings: list[Line], shape: dict[str, list[str]]) -> list[str]:
     """Sections left over when every heading stands for one section only."""
+    names = [re.sub(r"open[- ]source", "", h.text.lower()) for h in headings]
     fits = {
-        group: [
-            i for i, h in enumerate(headings) if any(k in h.text.lower() for k in keys)
-        ]
+        group: [i for i, name in enumerate(names) if any(k in name for k in keys)]
         for group, keys in shape.items()
     }
     taken: dict[int, str] = {}
@@ -1057,7 +1056,7 @@ def check_empty_sections(text: str, findings: list[Finding], doc_type: str) -> N
         heading = None if fence else re.match(r"(#{1,4})\s+(.+)", line)
         if heading:
             heads.append((len(heading.group(1)), heading.group(2), False))
-        elif line.strip() and heads:
+        elif heads and re.sub(r"[-*_\s]|<br\s*/?>", "", line):  # a rule is not content
             heads[-1] = (*heads[-1][:2], True)
     for i, (level, words, filled) in enumerate(heads):
         after = heads[i + 1][0] if i + 1 < len(heads) else 0
