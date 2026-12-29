@@ -20,10 +20,18 @@ from decimal import ROUND_HALF_UP, Decimal
 from doc_model import Block, Document, Items, Span, Table
 
 TYPES = ("invoice", "contract", "case-study")
-NO_CENTS = {"JPY", "KRW", "VND"}
+DECIMALS = dict.fromkeys(("JPY", "KRW", "VND"), 0)
+DECIMALS |= dict.fromkeys(("BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"), 3)
+# A number, then a unit. "1 000", "1/2", "10-12" and "2 x 3" are not one number.
+QUANTITY = re.compile(r"([\d,.]+)(?:\s*(?![xX*\u00d7]\s*\d)[^\W\d_(].*|\s*\(.*)?")
 NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
-LEFTOVER = re.compile(r"\[(?![ xX]\])[^\]\n]+\](?!\()")
+# [x] is a ticked box and [1] a numbered source.
+LEFTOVER = re.compile(r"\[(?!(?:[ xX]|\d{1,3})\])[^\]\n]+\](?!\()")
 TAX_PAPER = re.compile(r"ใบกำกับภาษี|ใบเสร็จ|\btax invoice\b|\breceipt\b", re.IGNORECASE)
+NOT_YET = re.compile(
+    r"\b(?:no|not|never|refused|declined|pending|waiting)\b|ไม่|ปฏิเสธ|ยัง|รอตอบ|รออนุ",
+    re.IGNORECASE,
+)
 YES = {"yes", "true", "1"}
 SCALARS = ("title", "doc_id", "date", "due", "vat_registered")
 GATES = {"contract": "legal_reviewed", "case-study": "client_approved"}
@@ -169,7 +177,7 @@ def bill(block: Items, lang: str) -> Bill:
     currency = settings.get("currency", "THB").upper()
     if not re.fullmatch(r"[A-Z]{3}", currency) and not LEFTOVER.search(currency):
         raise ValueError(f"items: currency must be a code like THB, got {currency!r}")
-    cent = Decimal(1) if currency in NO_CENTS else Decimal("0.01")
+    cent = Decimal(1).scaleb(-DECIMALS.get(currency, 2))
 
     def money(value: Decimal) -> Decimal:
         return value.quantize(cent, rounding=ROUND_HALF_UP)
@@ -179,10 +187,10 @@ def bill(block: Items, lang: str) -> Bill:
 
     lines, amounts = [], []
     for description, quantity, price in block.rows:
-        count = re.fullmatch(r"([\d,.]+)\s*(.*)", quantity)
+        count = QUANTITY.fullmatch(quantity)
         if not count and not LEFTOVER.search(quantity):
             raise ValueError(
-                f"items: quantity must start with a number, got {quantity!r}"
+                f"items: quantity must be one number and a unit, like 3 pages, got {quantity!r}"
             )
         many = _decimal(count.group(1), "quantity") if count else None
         each = _decimal(price, "price")
@@ -220,7 +228,7 @@ def bill(block: Items, lang: str) -> Bill:
             f"items: nothing left to pay (total {total:,}, already paid {paid:,})"
         )
     # Tax is withheld from this payment only, on its part before VAT.
-    held = money(balance / (1 + vat / 100) * withholding / 100)
+    held = money(net * balance / total * withholding / 100)
     rows = result.totals
     if discount or tax:
         rows.append((words["subtotal"], show(subtotal)))
@@ -345,6 +353,8 @@ def approved(doc: Document, layout: str) -> bool:
     value = doc.meta_str(GATES[layout])
     days = [_date(d) for d in re.findall(r"\d{4}-\d{2}-\d{2}", value)]
     who = re.sub(r"[\d\W_]+", "", re.sub(r"\d{4}-\d{2}-\d{2}", "", value))
+    if NOT_YET.search(value):
+        return False
     return bool(who) and any(d and d <= dt.date.today() for d in days)
 
 
@@ -439,10 +449,12 @@ CSS = """
 # --- Rules -----------------------------------------------------------------------
 
 
-def leftovers(doc: Document, body: str) -> list[str]:
+def leftovers(doc: Document, body: str, source: str = "") -> list[str]:
     """[Fields] nobody filled in, in the settings at the top or in the text."""
     values = [v for x in doc.meta.values() for v in (x if isinstance(x, list) else [x])]
-    return LEFTOVER.findall("\n".join([*values, body]))
+    # A link shows only its words, so look at where it goes as well.
+    links = re.findall(r"\]\(([^)\n]*)\)", source)
+    return LEFTOVER.findall("\n".join([*values, body, *links]))
 
 
 def validate(

@@ -1637,7 +1637,9 @@ def build_options(doc: Document, args: argparse.Namespace, source: Path) -> Opti
     )
 
 
-def check_visual_words(doc: Document, report: check_writing.Report, kind: str) -> None:
+def check_visual_words(
+    doc: Document, report: check_writing.Report, kind: str, text_in: str = ""
+) -> None:
     """The writing checker skips fenced blocks; look for leftovers in cards and charts."""
     text = "\n".join(
         doc_charts.words(b) for b in doc.blocks if isinstance(b, (Kpi, Chart))
@@ -1645,7 +1647,7 @@ def check_visual_words(doc: Document, report: check_writing.Report, kind: str) -
     found: list[check_writing.Finding] = []
     check_writing.check_ready(check_writing.split_lines(text), found, kind)
     if kind in doc_business.TYPES:
-        left = doc_business.leftovers(doc, block_text(doc.blocks))
+        left = doc_business.leftovers(doc, block_text(doc.blocks), text_in)
         if left:
             found = [
                 check_writing.Finding(
@@ -1683,7 +1685,7 @@ def export(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
             doc, doc.blocks, opts.layout, opts.lang, opts.check_type == "template"
         )
     report = check_writing.check_text(text, opts.check_type, str(source))
-    check_visual_words(doc, report, opts.check_type)
+    check_visual_words(doc, report, opts.check_type, text)
     result["check"] = {
         "type": opts.check_type,
         "score": report.score,

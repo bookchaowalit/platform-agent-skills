@@ -50,7 +50,7 @@ This agreement covers the project [project name]. Quotation [number] is attached
 
 | Payment | When | Share | Amount |
 |---|---|---:|---:|
-| 1 | Before work starts | [Share] | [Amount] |
+| 1 | Deposit, before work starts | [Share] | [Amount] |
 | 2 | On delivery for testing | [Share] | [Amount] |
 | 3 | On acceptance | [Share] | [Amount] |
 
@@ -98,7 +98,7 @@ This agreement covers the project [project name]. Quotation [number] is attached
 
 9.1 Either side may end the agreement with [number] days' written notice.
 
-9.2 When the client ends it, the provider keeps payment for work done and costs already paid, and the client pays any shortfall. [Say what happens to the rest of the deposit, after legal advice.]
+9.2 When the client ends it, the provider takes from the deposit the cost of work done that other payments have not covered, and costs already paid. The client pays any shortfall. [Say what happens to the rest of the deposit, after legal advice.]
 
 9.3 When the provider ends it through no fault of the client, the provider returns the fees for work not done.
 

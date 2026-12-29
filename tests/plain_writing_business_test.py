@@ -118,8 +118,27 @@ class Sums(unittest.TestCase):
         self.assertEqual(result.due, Decimal("5350.00"))
         self.assertIn(("Withholding tax 3%", "-150.00"), result.totals)
 
+    def test_withholding_uses_the_amount_before_vat_not_the_rounded_total(self) -> None:
+        result = bill("vat: 7\nwithholding: 5\nWork | 1 | 100.30")
+        self.assertIn(("Withholding tax 5%", "-5.02"), result.totals)
+
+    def test_a_quantity_may_carry_its_unit(self) -> None:
+        for quantity in (
+            "3",
+            "3 A4 pages",
+            "3pages",
+            "3 งวด",
+            "3 (sets)",
+            "3 xylophones",
+        ):
+            with self.subTest(quantity=quantity):
+                self.assertEqual(bill(f"Work | {quantity} | 10").due, Decimal("30.00"))
+
     def test_half_a_cent_rounds_up_and_yen_has_no_cents(self) -> None:
         self.assertEqual(bill("Hours | 1.5 | 0.35").due, Decimal("0.53"))
+        self.assertEqual(
+            bill("currency: KWD\nWork | 1 | 10.125").due, Decimal("10.125")
+        )
         self.assertEqual(bill("currency: JPY\nWork | 3 | 1000").due, Decimal(3000))
 
     def test_a_blank_line_shows_no_total(self) -> None:
@@ -131,6 +150,10 @@ class Sums(unittest.TestCase):
         for text in (
             "Work | 1 | twelve",
             "Work | one | 100",
+            "Work | 1 000 units | 100",
+            "Work | 1/2 hour | 100",
+            "Work | 10-12 hours | 100",
+            "Work | 2 x 3 pages | 100",
             "Work | 1 | 1,00",
             "Work | 1",
             "vat: 107\nWork | 1 | 100",
@@ -211,7 +234,15 @@ class Invoice(unittest.TestCase):
 
 class Gates(unittest.TestCase):
     def test_case_study_is_a_draft_until_the_client_agrees(self) -> None:
-        for value in ("", "yes", "2020-01-02", "Ms A by email, 2999-01-01"):
+        for value in (
+            "",
+            "yes",
+            "2020-01-02",
+            "Ms A by email, 2999-01-01",
+            "No, 2020-01-02",
+            "Ms A has not answered, 2020-01-02",
+            "คุณ ก ไม่อนุญาต, 2020-01-02",
+        ):
             with self.subTest(value=value):
                 code, _, shown, _ = run(CASE.format(approved=value))
                 self.assertEqual(code, 0)
@@ -220,6 +251,11 @@ class Gates(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertNotIn("Do not publish", shown)
         self.assertNotIn("Ms A", shown)
+
+    def test_a_source_number_is_fine_but_an_unfinished_link_is_not(self) -> None:
+        self.assertEqual(run(CASE.format(approved="") + "\nSee log [1].\n")[0], 0)
+        link = "\n[Report](https://example.com/[report-id])\n"
+        self.assertEqual(run(CASE.format(approved="") + link)[0], 1)
 
     def test_case_study_without_a_source_is_blocked(self) -> None:
         text = CASE.format(approved="").split("## Where the numbers")[0]
