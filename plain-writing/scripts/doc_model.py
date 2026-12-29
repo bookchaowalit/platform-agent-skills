@@ -494,7 +494,11 @@ def split_row(line: str) -> list[str]:
             continue
         if ch == "`":
             ticks = s[i : len(s) - len(s[i:].lstrip("`"))]
-            fence = "" if fence == ticks else fence or ticks
+            closed = re.search(rf"(?<!`){ticks}(?!`)", s[i + len(ticks) :])
+            if fence == ticks:
+                fence = ""
+            elif not fence and closed:  # a lone backtick opens nothing
+                fence = ticks
             buf.append(ticks)
             i += len(ticks)
             continue

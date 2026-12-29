@@ -23,7 +23,6 @@ import sys
 import zipfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from urllib.parse import unquote
 from xml.etree import ElementTree
 
 SEVERITY_WEIGHT = {"high": 10, "medium": 4, "low": 1}
@@ -489,7 +488,7 @@ def read_docx(path: Path) -> str:
         root = ElementTree.fromstring(archive.read("word/document.xml"))
         links = "word/_rels/document.xml.rels"
         kept = archive.read(links) if links in archive.namelist() else b"<none/>"
-    targets = [unquote(node.get("Target", "")) for node in ElementTree.fromstring(kept)]
+    targets = [node.get("Target", "") for node in ElementTree.fromstring(kept)]
     out: list[str] = []
     empty_tables = {  # nothing under the column names
         para
@@ -1095,6 +1094,12 @@ def _field_in_code(span: re.Match[str]) -> str:
     return span.group(2) if field else ""
 
 
+def _groups(heading: str, doc_type: str) -> set[str]:
+    shape = SHAPES.get(doc_type, {}) if doc_type == "case-study" else {}
+    name = heading.lower()
+    return {group for group, keys in shape.items() if any(k in name for k in keys)}
+
+
 def check_empty_sections(text: str, findings: list[Finding], doc_type: str) -> None:
     """A heading with nothing under it; a card, chart or picture counts as something."""
     if doc_type not in FIELD_TYPES:
@@ -1116,8 +1121,14 @@ def check_empty_sections(text: str, findings: list[Finding], doc_type: str) -> N
         elif heads and re.sub(r"[-*_|\s]|<br\s*/?>", "", line):  # a rule is not content
             heads[-1] = (*heads[-1][:2], True)
     for i, (level, words, filled) in enumerate(heads):
-        after = heads[i + 1][0] if i + 1 < len(heads) else 0
-        if not filled and after <= level:
+        below = []
+        for head in heads[i + 1 :]:
+            if head[0] <= level:
+                break
+            below.append(_groups(head[1], doc_type))
+        # A heading below fills this one, unless it is another section the type needs.
+        mine = _groups(words, doc_type)
+        if not filled and all(mine and other and not mine & other for other in below):
             findings.append(
                 Finding(
                     "empty-section",

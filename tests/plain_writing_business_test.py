@@ -266,6 +266,8 @@ class Invoice(unittest.TestCase):
     def test_a_bar_inside_code_does_not_split_a_line(self) -> None:
         _, _, shown, _ = run(invoice("The \\` key | 1 | 100"))
         self.assertEqual(shown.count("The ` key"), 2)
+        _, _, shown, _ = run(invoice("Type `` to start | 1 | 100"))
+        self.assertEqual(shown.count("Type `` to start"), 2)
         for code in ("`build | deploy`", "``build | deploy``"):
             _, _, shown, _ = run(invoice(f"Configure {code} | 1 | 100"))
             self.assertEqual(shown.count("Configure build | deploy"), 2)
@@ -577,6 +579,11 @@ class Templates(unittest.TestCase):
         empty = text.split("The shop's own packing log")[0]
         self.assertEqual(run(empty)[0], 1)
         self.assertEqual(run(empty + "---\n")[0], 1)
+        nested = text.replace("Packing now takes one hour.\n", "")
+        nested = nested.replace("## Where the numbers", "### Where the numbers")
+        self.assertEqual(run(nested)[0], 1)
+        parts = text.replace("Packing now", "### Results by month\n\nPacking now")
+        self.assertEqual(run(parts)[0], 0)
         moved = empty.replace("## Where the numbers", "  ## Where the numbers")
         self.assertEqual(run(moved)[0], 1)
         self.assertEqual(run(empty + "```text\n```\n")[0], 1)
@@ -627,7 +634,11 @@ class Templates(unittest.TestCase):
         self.assertNotIn("......", word)
 
     def test_a_field_in_the_address_of_a_word_link_is_found(self) -> None:
-        for end, verdict in (("[report-id]", "revise"), ("7?filter[a]=b", "ready")):
+        for end, verdict in (
+            ("[report-id]", "revise"),
+            ("7?filter[a]=b", "ready"),
+            ("a%5Bfinal%5D.pdf", "ready"),
+        ):
             text = CASE.format(approved="") + f"\n[Log](https://example.com/{end})\n"
             _, _, shown, _ = run(text, "--force")
             word = shown.split("\nWORD\n")[1]
