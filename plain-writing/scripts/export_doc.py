@@ -1696,9 +1696,10 @@ def export(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
         try:
             if fmt == "docx":
                 write_docx(prepared, target)
-                recheck = check_writing.check_text(
-                    check_writing.read_docx(target), opts.check_type, str(target)
-                )
+                words = check_writing.read_docx(target)
+                # Our own remark in place of a diagram is not a field to fill in.
+                words = words.replace(f"[{prepared.labels['diagram']}]", "")
+                recheck = check_writing.check_text(words, opts.check_type, str(target))
                 outputs.append(
                     {
                         "format": "docx",

@@ -31,7 +31,7 @@ NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
 QUANTITY = re.compile(r"([\d,.]+)(?:(?!\s*[kKM]\b|m\b)\s*(?:[^\W\d_]|\()\D*)?")
 # The document calls itself one; "Invoice for a receipt printer" does not.
 TAX_PAPER = re.compile(
-    r"(?:^|[/&(+]|\band\b|และ)\s*(?:ใบกำกับภาษี|ใบเสร็จ|tax invoice\b|receipt\b(?!\s+[a-z]))",
+    r"(?:^|[/&(+]|\band\b|และ)\s*(?:ใบกำกับภาษี|ใบเสร็จ|tax invoice\b|receipt\b(?!\s+(?!for\b)[a-z]))",
     re.IGNORECASE,
 )
 YES = {"yes", "true", "1"}

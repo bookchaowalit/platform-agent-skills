@@ -1024,7 +1024,7 @@ def check_ready(lines: list[Line], findings: list[Finding], doc_type: str) -> No
 
 
 def _own_words(fence: re.Match[str]) -> str:
-    return fence.group(2) if fence.group(1) in ("items", "kpi", "chart") else ""
+    return fence.group(3) if fence.group(2) in ("items", "kpi", "chart") else ""
 
 
 def check_fields(text: str, findings: list[Finding], doc_type: str) -> None:
@@ -1033,7 +1033,7 @@ def check_fields(text: str, findings: list[Finding], doc_type: str) -> None:
         return
     text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
     # Code and diagrams use brackets of their own; cards, charts and bills do not.
-    text = re.sub(r"(?ms)^```(\w*)[^\n]*\n(.*?)^```\s*$", _own_words, text)
+    text = re.sub(r"(?ms)^\s*(```+|~~~+)(\w*)[^\n]*\n(.*?)^\s*\1\s*$", _own_words, text)
     text = re.sub(r"(`+)[^\n]+?\1", "", text)
     head = re.match(r"---\n.*?\n---\n", text, flags=re.DOTALL)
     if head:  # drop remarks, and the brackets that make a list

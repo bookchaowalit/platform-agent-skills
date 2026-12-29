@@ -252,6 +252,7 @@ class Invoice(unittest.TestCase):
             ("Invoice for receipt printer installation", 0),
             ("Invoice and receipt printer", 0),
             ("Invoice / Receipt", 2),
+            ("Invoice and Receipt for Consulting", 2),
             ("ใบแจ้งหนี้/ใบกำกับภาษี", 2),
         ):
             with self.subTest(title=title):
@@ -375,7 +376,10 @@ class Templates(unittest.TestCase):
         quote = text.replace("The list", "company name")
         self.assertEqual(run(quote)[0], 0)
         diagram = "\n```mermaid\nflowchart LR\nA[Checkout] --> B[Payment]\n```\n"
-        self.assertEqual(run(text + diagram)[0], 0)
+        code, result, _, _ = run(text + diagram)
+        self.assertEqual(code, 0)
+        self.assertGreaterEqual(result["outputs"][1]["check_score"], 85)
+        self.assertEqual(run(text + "\n~~~\ndeploy [options]\n~~~\n")[0], 0)
         self.assertEqual(run(text + "\nWe read `items[id]` first.\n")[0], 0)
         card = "\n```kpi\n[number] | Orders\n```\n"
         self.assertEqual(run(text + diagram + card)[0], 1)
