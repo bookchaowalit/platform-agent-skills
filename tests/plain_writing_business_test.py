@@ -266,8 +266,9 @@ class Invoice(unittest.TestCase):
         self.assertIn("T-shirt &lt;small&gt;", shown)
 
     def test_struck_out_words_are_not_billed(self) -> None:
-        code, _, _, err = run(invoice("~~Yearly~~ Monthly | 1 | 100"))
-        self.assertEqual((code, "struck-out" in err), (2, True))
+        for words in ("~~Yearly~~ Monthly", "~~`Starter plan`~~"):
+            code, _, _, err = run(invoice(f"{words} | 1 | 100"))
+            self.assertEqual((code, "struck-out" in err), (2, True))
 
     def test_a_bar_inside_code_does_not_split_a_line(self) -> None:
         _, _, shown, _ = run(invoice("The \\` key | 1 | 100"))
@@ -588,6 +589,8 @@ class Templates(unittest.TestCase):
         nested = "\n````markdown\n```sh\n# Run it\n```\n````\n"
         self.assertEqual(run(text + nested)[0], 0)
         self.assertEqual(run(text + "\nFor `[client's name]`.\n")[0], 1)
+        self.assertEqual(run(text + "\nQuote `PO [number]`.\n")[0], 1)
+        self.assertEqual(run(text + "\nRun `deploy [options]`.\n")[0], 0)
         self.assertEqual(run(text + "\nQuote `PO-[number]`.\n")[0], 1)
         self.assertEqual(run(text + "\nSee `sftp://[client]/in`.\n")[0], 1)
         link = "\n[List](https://example.com/TODO.md?status=TODO), `a@example.com`.\n"
@@ -614,6 +617,8 @@ class Templates(unittest.TestCase):
         self.assertEqual(run(nested)[0], 1)
         deeper = nested.replace("The shop's own", "#### Log\n\nThe shop's own")
         self.assertEqual(run(deeper)[0], 1)
+        between = nested.replace("### Where", "### After launch\n\n#### Where")
+        self.assertEqual(run(between)[0], 1)
         nested = nested.replace("Where the numbers come from", "Source: packing logs")
         self.assertEqual(run(nested)[0], 1)
         parts = text.replace("Packing now", "### Results by month\n\nPacking now")

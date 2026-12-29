@@ -1117,11 +1117,19 @@ def _own_words(fence: re.Match[str]) -> str:
 IN_CODE = re.compile(r"(?<!`)(`+)(?!`)([^\n]+?)(?<!`)\1(?!`)")
 
 
+# `PO [number]` asks for something; `deploy [options]` is a command.
+ASKED = re.compile(
+    r"(?i)(?<!\w)\[[^\]]*(?:\b(?:number|no|name|date|amount|price|client|customer|address|phone"
+    r"|e-?mail|reference|month|year)\b|เลข|ชื่อ|วันที่|จำนวน|ราคา|ที่อยู่|ลูกค้า)[^\]]*\]"
+)
+
+
 def _field_in_code(span: re.Match[str]) -> str:
     """`[x]` is a field somebody forgot, `a[x]` is code."""
     field = re.fullmatch(r"\s*\[(?!\s*')[^\]\"{}]+\]\s*", span.group(2))
     address = re.search(r"://|@|[-#]\[", span.group(2))  # or a number like PO-[number]
-    return span.group(2) if field or address else ""
+    asked = ASKED.search(span.group(2))
+    return span.group(2) if field or address or asked else ""
 
 
 def _groups(heading: str, doc_type: str) -> set[str]:
@@ -1161,14 +1169,14 @@ def check_empty_sections(text: str, findings: list[Finding], doc_type: str) -> N
         # the type needs.
         mine = _groups(words, doc_type)
         other_section = 9
-        for deeper, name, _ in heads[i + 1 : end]:
+        for deeper, name, has_words in heads[i + 1 : end]:
             if deeper > other_section:
                 continue
             other = _groups(name, doc_type)
             if mine and other - elsewhere and not mine & other:
                 other_section = deeper
             else:
-                filled = True
+                other_section, filled = 9, filled or has_words
         if not filled:
             findings.append(
                 Finding(
