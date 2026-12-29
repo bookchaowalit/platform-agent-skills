@@ -284,11 +284,17 @@ def _literal_pattern() -> bytes:
     return rb"\(" + inner + rb"\)"
 
 
-TEXT_OR_COMMENT = re.compile(rb"(" + _literal_pattern() + rb")|%[^\r\n]*", re.DOTALL)
+# (text), a comment, or a picture written inside the page (BI ... ID ... EI)
+TEXT_OR_NOISE = re.compile(
+    rb"("
+    + _literal_pattern()
+    + rb")|%[^\r\n]*|(?<!\S)BI\s[^()]{0,2000}?\sID\s.*?\sEI(?!\S)",
+    re.DOTALL,
+)
 
 
 def glyph_codes(content: bytes) -> bytes:
-    """Write (abc) as <...> with four digits a letter, and drop comments."""
+    """Write (abc) as <...> with four digits a letter; drop comments and pictures."""
 
     def plain(match: re.Match[bytes]) -> bytes:
         if not match.group(1):
@@ -298,7 +304,7 @@ def glyph_codes(content: bytes) -> bytes:
         )
         return b"<" + b"0001" * len(letters) + b">"
 
-    return TEXT_OR_COMMENT.sub(plain, content)
+    return TEXT_OR_NOISE.sub(plain, content)
 
 
 def _glyphs(content: bytes) -> int:
@@ -334,7 +340,7 @@ def look_at_file(data: bytes) -> LayoutReport:
             continue
         glyphs = _glyphs(body)
         painted = not tagged and re.search(
-            rb"(?:^|\s)(?:f\*?|F|S|s|B\*?|b\*?|sh)(?=\s|$)", body
+            rb"(?:^|\s)(?:f\*?|F|S|s|B\*?|b\*?|sh|EI)(?=\s|$)", body
         )
         if painted and not glyphs:
             add(

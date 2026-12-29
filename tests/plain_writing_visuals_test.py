@@ -394,6 +394,7 @@ class FileTests(unittest.TestCase):
             (b"(a\\)b\\051) Tj", 4),
             (b"% (gone) Tj\n(kept) Tj", 4),
             (b"(open <0047> Tj", 1),
+            (b"BI /W 1 ID !( EI (Caption) Tj BI /W 1 ID !) EI", 7),
         ):
             self.assertEqual(check_pdf._glyphs(text), count, text)
 
