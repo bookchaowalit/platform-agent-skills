@@ -7,6 +7,7 @@ import json
 import struct
 import sys
 import tempfile
+import unicodedata
 import unittest
 import zipfile
 import zlib
@@ -246,6 +247,18 @@ class ExportTests(unittest.TestCase):
 @unittest.skipUnless(
     export_doc.find_chrome(), "no Chromium-based browser on this machine"
 )
+def latin(text: str) -> str:
+    """Thai letters become n; the marks above and below take no room and go."""
+    return "".join(
+        ""
+        if unicodedata.category(c) == "Mn"
+        else "n"
+        if "\u0e01" <= c <= "\u0e5b"
+        else c
+        for c in text
+    )
+
+
 class LayoutTests(ExportTests):
     def pdf(self, body: str, meta: str = "") -> tuple[int, dict[str, object]]:
         return run(self.write(body, meta), "--to", "pdf")
@@ -262,9 +275,16 @@ class LayoutTests(ExportTests):
         )
         body += f"\n\n```kpi\n{cards}\n```"
         for meta in ("", "orientation: landscape\n"):
+            # The same charts in Latin letters: every machine has a font for these.
+            code, result = self.pdf(latin(body), meta)
+            self.assertEqual((code, rules(result)), (0, []))
             _, result = self.pdf(body, meta)
-            # A machine without a Thai font (CI) reports that, and nothing else.
-            self.assertEqual(set(rules(result)) - {"missing-letter"}, set())
+            found = set(rules(result))
+            if "missing-letter" in found:
+                # No Thai font (CI): empty boxes stand in for the letters, and
+                # their width says nothing about where real labels end.
+                found -= {"missing-letter", "chart-label-cut", "chart-label-overlap"}
+            self.assertEqual(found, set())
 
     def test_blank_page_is_found(self) -> None:
         code, result = self.pdf(
