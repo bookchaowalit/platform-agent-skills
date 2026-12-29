@@ -500,7 +500,7 @@ def validate(
         return
     needed = ["doc_id", "date", "seller", "client"]
     needed += ["due", "payment"] if layout == "invoice" else []
-    missing = [key for key in needed if not doc.meta_str(key)]
+    missing = [key for key in needed if not re.search(r"\w", doc.meta_str(key))]
     if missing:
         raise ValueError(f"{layout} needs {', '.join(missing)} at the top of the file")
     days = {}

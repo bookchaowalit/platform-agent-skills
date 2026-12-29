@@ -133,6 +133,13 @@ class Sums(unittest.TestCase):
         self.assertEqual(bill("Work | .5 hours | 100").due, Decimal("50.00"))
         self.assertEqual(bill("Work | 2 | .50").due, Decimal("1.00"))
 
+    def test_blank_words_are_not_an_answer(self) -> None:
+        for key in ("payment", "seller", "client"):
+            text = re.sub(rf"(?m)^{key}:.*$", f'{key}: " "', invoice())
+            with self.subTest(key=key):
+                code, _, _, err = run(text)
+                self.assertEqual((code, key in err), (2, True))
+
     def test_a_currency_that_does_not_exist_is_refused(self) -> None:
         with self.assertRaisesRegex(ValueError, "ISO code"):
             bill("currency: TBH\nWork | 1 | 100")
@@ -434,11 +441,13 @@ class Templates(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 export_doc.main([str(source), "--to", "docx"])
             word = check_writing.read_docx(source.with_suffix(".docx"))
-            source.write_text(text + "![](lost.png)\n", encoding="utf-8")
-            shown = io.StringIO()
-            with redirect_stderr(shown), redirect_stdout(io.StringIO()):
-                code = export_doc.main([str(source), "--to", "docx"])
-        self.assertEqual((code, "lost.png" in shown.getvalue()), (2, True))
+            source.with_name("empty.png").write_bytes(b"")
+            for name in ("lost.png", "empty.png"):
+                source.write_text(text + f"![]({name})\n", encoding="utf-8")
+                shown = io.StringIO()
+                with redirect_stderr(shown), redirect_stdout(io.StringIO()):
+                    code = export_doc.main([str(source), "--to", "docx"])
+                self.assertEqual((code, name in shown.getvalue()), (2, True))
         self.assertIn("![](picture)", word)
         self.assertEqual(check_writing.check_text(word, "case-study").verdict, "ready")
 
@@ -461,15 +470,19 @@ class Templates(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 export_doc.main([str(source), "--to", "docx"])
             full = source.with_suffix(".docx")
-            cut = Path(folder) / "cut.docx"
-            with zipfile.ZipFile(full) as old, zipfile.ZipFile(cut, "w") as new:
+            with zipfile.ZipFile(full) as old:
                 page = old.read("word/document.xml").decode("utf-8")
-                start = page.rindex("<w:tr>")
-                end = page.index("</w:tr>", start) + len("</w:tr>")
-                new.writestr("word/document.xml", page[:start] + page[end:])
-            words = [check_writing.read_docx(path) for path in (full, cut)]
+            start = page.rindex("<w:tr>")
+            end = page.index("</w:tr>", start) + len("</w:tr>")
+            blank = re.sub(r"(<w:t[ >][^<]*>|<w:t>)[^<]*", r"\1", page[start:end])
+            words = [check_writing.read_docx(full)]
+            for row in ("", blank):  # the row deleted, then only its words
+                cut = Path(folder) / "cut.docx"
+                with zipfile.ZipFile(cut, "w") as new:
+                    new.writestr("word/document.xml", page[:start] + row + page[end:])
+                words.append(check_writing.read_docx(cut))
         found = [check_writing.check_text(w, "case-study").verdict for w in words]
-        self.assertEqual(found, ["ready", "revise"])
+        self.assertEqual(found, ["ready", "revise", "revise"])
 
     def test_real_brackets_can_be_written(self) -> None:
         text = CASE.format(approved="") + "\n> \\[The list\\] saves us an hour.\n"

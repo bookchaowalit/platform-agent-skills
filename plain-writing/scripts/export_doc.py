@@ -1688,8 +1688,11 @@ def export(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
         )
         pictures = [block for block in doc.blocks if isinstance(block, Image)]
         for block in pictures if opts.check_type != "template" else []:
-            if not image_path(block, source.parent):
+            path = image_path(block, source.parent)
+            if not path:
                 raise ValueError(f"picture not found: {block.src}")
+            if not image_size(path.read_bytes()):
+                raise ValueError(f"picture is not a readable PNG or JPEG: {block.src}")
     report = check_writing.check_text(text, opts.check_type, str(source))
     check_visual_words(doc, report, opts.check_type)
     result["check"] = {

@@ -482,8 +482,12 @@ def read_docx(path: Path) -> str:
     empty_tables = {  # nothing under the column names
         para
         for table in root.iter(f"{{{ns['w']}}}tbl")
-        if len(table.findall("w:tr", ns)) == 1
-        and table.find("w:tr/w:trPr/w:tblHeader", ns) is not None
+        if table.find("w:tr/w:trPr/w:tblHeader", ns) is not None
+        and not any(
+            (node.text or "").strip()
+            for row in table.findall("w:tr", ns)[1:]
+            for node in row.iter(f"{{{ns['w']}}}t")
+        )
         for para in table.iter(f"{{{ns['w']}}}p")
     }
     for para in root.iter(f"{{{ns['w']}}}p"):
