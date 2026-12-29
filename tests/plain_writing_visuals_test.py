@@ -182,6 +182,14 @@ class ParseTests(unittest.TestCase):
             block = doc_model.parse_chart(text)
             self.assertIn("Jan", doc_charts.chart_html(block, "#1f4e79", LABELS))
 
+    def test_full_width_names_that_cannot_fit_are_refused(self) -> None:
+        rows = ["| 東京都千代田区 | 1 |" for _ in range(12)]
+        block = doc_model.parse_chart(
+            chart("type: column\ntitle: t", "| w | a |", *rows)
+        )
+        with self.assertRaises(ValueError):
+            doc_charts.chart_html(block, "#1f4e79", LABELS)
+
     def test_text_is_escaped(self) -> None:
         block = doc_model.parse_chart(
             chart("type: bar\ntitle: A <b> & c", "| a | b |", "| <script> | 1 |")
@@ -244,9 +252,6 @@ class ExportTests(unittest.TestCase):
             self.assertEqual(export_doc.logo_ratio(path), 3.0)
 
 
-@unittest.skipUnless(
-    export_doc.find_chrome(), "no Chromium-based browser on this machine"
-)
 def latin(text: str) -> str:
     """Thai letters become n; the marks above and below take no room and go."""
     return "".join(
@@ -259,6 +264,9 @@ def latin(text: str) -> str:
     )
 
 
+@unittest.skipUnless(
+    export_doc.find_chrome(), "no Chromium-based browser on this machine"
+)
 class LayoutTests(ExportTests):
     def pdf(self, body: str, meta: str = "") -> tuple[int, dict[str, object]]:
         return run(self.write(body, meta), "--to", "pdf")
@@ -373,6 +381,18 @@ class LayoutTests(ExportTests):
 
 
 class FileTests(unittest.TestCase):
+    def test_words_on_a_painted_page_count(self) -> None:
+        for text, expected in ((b"BT (Quarterly report) Tj ET", False), (b"", True)):
+            data = (
+                b"%PDF-1.7\n1 0 obj\n<</Type /Page /Contents 2 0 R>>\nendobj\n"
+                b"2 0 obj\n<<>>stream\n0.9 g 0 0 612 792 re f\n"
+                + text
+                + b"\nendstream\nendobj\n"
+            )
+            found = [f.rule for f in check_pdf.look_at_file(data).findings]
+            self.assertEqual("no-words" in found, expected)
+            self.assertNotIn("blank-page", found)
+
     def test_letters_the_font_does_not_have(self) -> None:
         for text, expected in (
             (b"<00470000> Tj", True),

@@ -30,8 +30,14 @@ def text_width(text: str, size: float) -> float:
 
     On the wide side, so a wider fallback font still fits.
     """
-    wide = sum(1 for ch in text if unicodedata.category(ch) not in ("Mn", "Me", "Cf"))
-    return wide * size * 0.66
+    width = 0.0
+    for ch in text:
+        if unicodedata.category(ch) in ("Mn", "Me", "Cf"):
+            continue
+        # Chinese, Japanese and Korean letters fill a full square
+        full = unicodedata.east_asian_width(ch) in ("W", "F")
+        width += 1.15 if full else 0.66
+    return width * size
 
 
 def series_colors(chart: Chart, brand: str) -> list[str]:

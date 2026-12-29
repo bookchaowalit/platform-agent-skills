@@ -310,9 +310,11 @@ def look_at_file(data: bytes) -> LayoutReport:
         others = set().union(*pictures[: number - 1], *pictures[number:])
         if re.search(rb"/\S+\s+Do\b|/Figure\b", body) or pictures[number - 1] - others:
             continue
-        if not tagged and re.search(
+        glyphs = _glyphs(body)
+        painted = not tagged and re.search(
             rb"(?:^|\s)(?:f\*?|F|S|s|B\*?|b\*?|sh)(?=\s|$)", body
-        ):
+        )
+        if painted and not glyphs:
             add(
                 Finding(
                     "no-words",
@@ -321,9 +323,7 @@ def look_at_file(data: bytes) -> LayoutReport:
                     f"หน้า {number}",
                 )
             )
-            continue
-        glyphs = _glyphs(body)
-        if not glyphs:
+        elif not glyphs:
             add(Finding("blank-page", "high", "หน้าว่าง ไม่มีเนื้อหา", f"หน้า {number}"))
         elif number > 1 and glyphs < SPARSE_GLYPHS:
             add(
