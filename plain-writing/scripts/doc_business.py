@@ -17,6 +17,7 @@ import re
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
+from check_writing import FIELD as LEFTOVER
 from doc_model import Block, Document, Heading, Items, Paragraph, Span, Table
 
 TYPES = ("invoice", "contract", "case-study")
@@ -25,18 +26,10 @@ WHOLE = "BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX UYI VND VUV XAF XOF XPF"
 DECIMALS = dict.fromkeys(re.findall(r"\w+", WHOLE), 0)
 DECIMALS |= dict.fromkeys(("BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"), 3)
 NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
-# A number and its unit. "1 000", "1/2", "10-12", "2 x 3", "1e3" and "3k" are not
-# one plain number.
-QUANTITY = re.compile(
-    r"([\d,.]+)(?:(?![kKmM]\b|[eE][+-]?\d|\s*[xX*\u00d7]\s*\d)\s*[^\W\d_].*|\s*\(.*)?"
-)
-# [x] is a ticked box and [1] a numbered source.
-LEFTOVER = re.compile(r"\[(?!(?:[ xX]|\d{1,3})\])[^\]\n]+\](?!\()")
+# A number, then a unit without digits. "1 000", "1/2", "2 x 3", "1e3", "50%", "3k" and
+# "2 hours 30 minutes" are more than one plain number.
+QUANTITY = re.compile(r"([\d,.]+)(?:(?![kKmM]\b)\s*(?:[^\W\d_]|\()\D*)?")
 TAX_PAPER = re.compile(r"ใบกำกับภาษี|ใบเสร็จ|\btax invoice\b|\breceipt\b", re.IGNORECASE)
-NOT_YET = re.compile(
-    r"\b(?:no|not|never|refused|declined|pending|waiting)\b|ไม่|ปฏิเสธ|ยัง|รอตอบ|รออนุ",
-    re.IGNORECASE,
-)
 YES = {"yes", "true", "1"}
 SCALARS = ("title", "doc_id", "date", "due", "vat_registered")
 GATES = {"contract": "legal_reviewed", "case-study": "client_approved"}
@@ -230,12 +223,13 @@ def bill(block: Items, lang: str) -> Bill:
     tax = money(net * vat / 100)
     total = net + tax
     balance = total - paid
-    if net < 0 or balance < 0 or not total:
+    if net < 0 or balance < 0:
         raise ValueError(
             f"items: discount or paid is over the bill (total {total:,}, already paid {paid:,})"
         )
     # Tax is withheld from this payment only, on its part before VAT.
-    held = money(net * balance / total * withholding / 100)
+    share = balance / total if total else Decimal(0)
+    held = money(net * share * withholding / 100)
     rows = result.totals
     if discount or tax:
         rows.append((words["subtotal"], show(subtotal)))
@@ -356,13 +350,15 @@ def show_date(value: str, lang: str) -> str:
 
 
 def approved(doc: Document, layout: str) -> bool:
-    """The gate key holds who said yes and the day: 'Khun A by email, 2027-01-05'."""
+    """The gate key holds who said yes and the day: 'yes, Khun A by email, 2027-01-05'."""
     value = doc.meta_str(GATES[layout])
     days = [_date(d) for d in re.findall(r"\d{4}-\d{2}-\d{2}", value)]
-    who = re.sub(r"[\d\W_]+", "", re.sub(r"\d{4}-\d{2}-\d{2}", "", value))
-    if NOT_YET.search(value):
-        return False
-    return bool(who) and any(d and d <= dt.date.today() for d in days)
+    who = re.sub(r"[\d\W_]+", "", re.sub(r"\d{4}-\d{2}-\d{2}", "", value[4:]))
+    return (
+        value.lower().startswith("yes,")
+        and bool(who)
+        and any(d and d <= dt.date.today() for d in days)
+    )
 
 
 def draft_note(doc: Document, layout: str, lang: str, is_draft: bool) -> str:
@@ -466,14 +462,6 @@ CSS = """
 
 
 # --- Rules -----------------------------------------------------------------------
-
-
-def leftovers(doc: Document, body: str, source: str = "") -> list[str]:
-    """[Fields] nobody filled in, in the settings at the top or in the text."""
-    values = [v for x in doc.meta.values() for v in (x if isinstance(x, list) else [x])]
-    # A link shows only its words, so look at where it goes as well.
-    links = re.findall(r"\]\(([^)\n]*)\)", source)
-    return LEFTOVER.findall("\n".join([*values, body, *links]))
 
 
 def validate(

@@ -103,8 +103,8 @@ Quote a field in the settings: `doc_id: "[number]"`.
 | `doc_id`, `date`, `due` | Number and dates, written `2027-01-31`; Thai files show the Buddhist year |
 | `payment` | Invoice, required: a list with the bank, account name and number. Printed under the bill as How to pay |
 | `vat_registered: yes` | Allows `vat` in the bill. Only for a seller who is registered |
-| `legal_reviewed: "A. Lawyer, 2027-01-04"` | Contract: who read it and when. Without a name and a past date the file says draft |
-| `client_approved: "Ms A by email, 2027-01-04"` | Case study: who allowed it. Without it the file says do not publish. Neither value is printed |
+| `legal_reviewed: "yes, A. Lawyer, 2027-01-04"` | Contract: `yes,` then who read it and when. Without all three the file says draft |
+| `client_approved: "yes, Ms A by email, 2027-01-04"` | Case study: `yes,` then who allowed it and when. Without it the file says do not publish. Neither value is printed |
 | `industry`, `service`, `period` | Case study details |
 
 ````markdown
@@ -117,7 +117,8 @@ Extra pages | 3 pages | 1,500
 ```
 ````
 
-`items`: settings first, then `description | quantity | unit price`. The export
+`items`: settings first, then `description | quantity | unit price`. A quantity is one
+plain number and a unit: `2.5 hours`, not `2 hours 30 minutes`. The export
 works out every amount and total, so never type them. Settings, all optional:
 `currency` (THB), `discount` and `paid` (amounts), `vat` and `withholding`
 (percent). Withholding is taken on the part of this payment before VAT. Look the

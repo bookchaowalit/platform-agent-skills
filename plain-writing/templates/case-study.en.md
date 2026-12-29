@@ -9,7 +9,7 @@ client: "[The name the client allows, or a general one such as a Thai online sho
 industry: "[Kind of business]"
 service: "[Service]"
 period: "[Start to end]"
-# Who agreed, how and when, like "Ms A by email, 2027-01-04". Not printed. Left empty, the file says do not publish.
+# Who agreed, how and when, like "yes, Ms A by email, 2027-01-04". Not printed. Left empty, the file says do not publish.
 client_approved: ""
 ---
 

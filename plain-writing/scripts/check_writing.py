@@ -51,6 +51,9 @@ OUTWARD_TYPES = {
     "case-study",
 }
 
+FIELD_TYPES = ("invoice", "contract", "case-study")
+# A [field] to fill in. [x] is a ticked box, [1] a source, [words](link) a link.
+FIELD = re.compile(r"\[(?!(?:[ xX]|\d{1,3})\])[^\]\n]+\](?!\()")
 THAI_CHAR = re.compile(r"[฀-๿]")
 LATIN_WORD = re.compile(r"[A-Za-z][A-Za-z'\u2019-]*")
 EMOJI = re.compile("[\U0001f300-\U0001faff☀-➿⭐✅❌]")
@@ -910,8 +913,9 @@ def check_shape(lines: list[Line], findings: list[Finding], doc_type: str) -> No
     if not shape:
         return
     found: dict[str, int] = {}
+    only_title = sum(1 for h in headings if h.level == 1) == 1
     for position, line in enumerate(headings):
-        if position == 0 and line.level == 1 and doc_type in ("contract", "case-study"):
+        if only_title and line.level == 1 and doc_type in ("contract", "case-study"):
             continue  # the title names the document, it is not one of its sections
         title = line.text.lower().strip()
         for group, keys in shape.items():
@@ -989,6 +993,30 @@ def check_ready(lines: list[Line], findings: list[Finding], doc_type: str) -> No
         )
 
 
+def check_fields(text: str, findings: list[Finding], doc_type: str) -> None:
+    """Every [field] in a document that carries money or a promise, settings included."""
+    if doc_type not in FIELD_TYPES:
+        return
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+    head = re.match(r"---\n.*?\n---\n", text, flags=re.DOTALL)
+    if head:  # drop remarks, and the brackets that make a list
+        top = re.sub(r"(?m)^\s*#.*$", "", head.group(0))
+        top = re.sub(r"(?m)^([\w-]+\s*:\s*)\[(.*)\]\s*$", r"\1\2", top)
+        text = top + text[head.end() :]
+    left = FIELD.findall(text)
+    if left:
+        findings.append(
+            Finding(
+                "placeholder",
+                "high",
+                1,
+                f"ยังมีช่องในวงเล็บเหลี่ยมที่ไม่ได้กรอก {len(left)} ช่อง",
+                "กรอกข้อมูลจริงให้ครบ หรือลบบรรทัดที่ไม่ใช้",
+                ", ".join(left[:3])[:90],
+            )
+        )
+
+
 def check_text(text: str, doc_type: str = "generic", path: str = "-") -> Report:
     if doc_type not in DOC_TYPES:
         raise ValueError(
@@ -1011,6 +1039,7 @@ def check_text(text: str, doc_type: str = "generic", path: str = "-") -> Report:
         check_english(lines, findings, words, outward)
         check_shape(lines, findings, doc_type)
         check_ready(lines, findings, doc_type)
+        check_fields(text, findings, doc_type)
     findings.sort(key=lambda f: (-SEVERITY_ORDER[f.severity], f.line))
     penalty = sum(SEVERITY_WEIGHT[f.severity] for f in findings)
     size = max(1.0, units(joined) / 400)

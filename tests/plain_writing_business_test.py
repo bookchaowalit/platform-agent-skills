@@ -124,11 +124,13 @@ class Sums(unittest.TestCase):
     def test_a_bill_already_paid_in_full_shows_zero(self) -> None:
         result = bill("paid: 100\nwithholding: 3\nWork | 1 | 100")
         self.assertEqual(result.totals[-1], ("Amount due", "0.00"))
+        free = bill("discount: 100\nwithholding: 3\nWork | 1 | 100")
+        self.assertEqual(free.due, Decimal("0.00"))
 
     def test_a_quantity_may_carry_its_unit(self) -> None:
         for quantity in (
             "3",
-            "3 A4 pages",
+            "3 pages",
             "3งวด",
             "3kg",
             "3g",
@@ -170,7 +172,8 @@ class Sums(unittest.TestCase):
             "vat: 7\nvat: 7\nWork | 1 | 100",
             "discount: 200\nWork | 1 | 100",
             "paid: 101\nWork | 1 | 100",
-            "Work | 0 | 100",
+            "Work | 50% | 100",
+            "Work | 2 hours 30 minutes | 100",
             "vat: 7",
         ):
             with self.subTest(text=text), self.assertRaises(ValueError):
@@ -257,7 +260,10 @@ class Gates(unittest.TestCase):
             "",
             "yes",
             "2020-01-02",
-            "Ms A by email, 2999-01-01",
+            "yes, Ms A by email, 2999-01-01",
+            "yes, 2020-01-02",
+            "Ms A by email, 2020-01-02",
+            "Awaiting client approval, 2020-01-02",
             "No, 2020-01-02",
             "Ms A has not answered, 2020-01-02",
             "คุณ ก ไม่อนุญาต, 2020-01-02",
@@ -266,7 +272,7 @@ class Gates(unittest.TestCase):
                 code, _, shown, _ = run(CASE.format(approved=value))
                 self.assertEqual(code, 0)
                 self.assertEqual(shown.count("Do not publish"), 2)
-        code, _, shown, _ = run(CASE.format(approved="Ms A by email, 2020-01-02"))
+        code, _, shown, _ = run(CASE.format(approved="yes, Ms A by email, 2020-01-02"))
         self.assertEqual(code, 0)
         self.assertNotIn("Do not publish", shown)
         self.assertNotIn("Ms A", shown)
@@ -288,7 +294,7 @@ class Gates(unittest.TestCase):
         code, _, shown, err = run(text)
         self.assertEqual((code, err), (0, ""))
         self.assertIn("No legal review yet", shown)
-        done = 'legal_reviewed: "A. Lawyer, 2020-01-04"'
+        done = 'legal_reviewed: "yes, A. Lawyer, 2020-01-04"'
         code, _, shown, _ = run(text.replace('legal_reviewed: ""', done))
         self.assertEqual(code, 0)
         self.assertNotIn("Draft for review", shown)
@@ -323,6 +329,23 @@ class Templates(unittest.TestCase):
                 report = check_writing.check_text(text, path.name.split(".")[0])
                 rules = {f.rule for f in report.findings}
                 self.assertNotIn("missing-section", rules)
+
+    def test_the_checker_alone_finds_a_field_too(self) -> None:
+        for old, new in (
+            ("Account 000-0", '"[number]"'),
+            ("Site | 1 | 100", "[work] | 1 | 100"),
+        ):
+            with self.subTest(new=new):
+                text = invoice().replace(old, new)
+                report = check_writing.check_text(text, "invoice")
+                self.assertEqual(report.verdict, "revise")
+        report = check_writing.check_text(invoice(), "invoice")
+        self.assertEqual(report.verdict, "ready")
+
+    def test_sections_may_be_top_level_headings(self) -> None:
+        text = CASE.format(approved="")
+        text = text.replace("# Orders are packed the same day\n", "", 1)
+        self.assertEqual(run(text.replace("## ", "# "))[0], 0)
 
     def test_a_template_cannot_go_out_unfilled(self) -> None:
         for path in sorted(TEMPLATES.glob("*.md")):
