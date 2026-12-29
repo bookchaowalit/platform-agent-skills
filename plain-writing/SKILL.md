@@ -45,6 +45,7 @@ needs before it goes out.
    ```bash
    python3 plain-writing/scripts/export_doc.py report.md            # PDF + DOCX
    python3 plain-writing/scripts/export_doc.py memo.md --to docx --brand "Book Dev"
+   python3 plain-writing/scripts/brand_kit.py                       # brands with a kit
    ```
 
    The PDF can carry a logo, number cards and charts, and its layout is
@@ -105,6 +106,8 @@ needs before it goes out.
 - `scripts/check_writing.py` — run on any draft before it goes out.
 - `scripts/thai_polish.py` — Gemini rewrites Thai so it reads natural, keeps
   every number and link (Mac only, `--public` required).
+- `scripts/brand_kit.py` — list or check the brand kits (colour, fonts, logo)
+  that `brand:` in a document picks up.
 - `scripts/export_doc.py` — turn a checked Markdown document or template into
   DOCX and PDF with the layout of its type (`doc_model.py` reads the Markdown,
   `doc_charts.py` draws the cards and charts).
