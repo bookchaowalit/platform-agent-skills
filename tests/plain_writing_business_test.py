@@ -127,6 +127,10 @@ class Sums(unittest.TestCase):
         free = bill("discount: 100\nwithholding: 3\nWork | 1 | 100")
         self.assertEqual(free.due, Decimal("0.00"))
 
+    def test_withholding_after_a_deposit_keeps_the_last_cent(self) -> None:
+        result = bill("paid: 3067.50\nwithholding: 3\nWork | 1 | 3,100")
+        self.assertIn(("Withholding tax 3%", "-0.98"), result.totals)
+
     def test_a_quantity_may_carry_its_unit(self) -> None:
         for quantity in (
             "3",
@@ -341,6 +345,26 @@ class Templates(unittest.TestCase):
                 self.assertEqual(report.verdict, "revise")
         report = check_writing.check_text(invoice(), "invoice")
         self.assertEqual(report.verdict, "ready")
+
+    def test_a_file_with_only_settings_and_a_bill_is_checked(self) -> None:
+        text = invoice("Site | 1 | [price]").split("# Invoice")[0]
+        report = check_writing.check_text(
+            text + "```items\nA | 1 | [b]\n```\n", "invoice"
+        )
+        self.assertEqual(report.verdict, "revise")
+
+    def test_real_brackets_can_be_written(self) -> None:
+        text = CASE.format(approved="") + "\n> \\[The list\\] saves us an hour.\n"
+        code, _, shown, _ = run(text)
+        self.assertEqual(code, 0)
+        self.assertIn("[The list] saves", shown)
+
+    def test_one_heading_is_one_section_of_a_case_study(self) -> None:
+        text = CASE.format(approved="").replace(
+            "## The problem", "## Results before launch"
+        )
+        self.assertEqual(run(text)[0], 0)
+        self.assertEqual(run(text.replace("## The result", "## Thanks"))[0], 1)
 
     def test_sections_may_be_top_level_headings(self) -> None:
         text = CASE.format(approved="")

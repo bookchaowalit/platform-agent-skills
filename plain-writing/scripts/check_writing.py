@@ -52,8 +52,9 @@ OUTWARD_TYPES = {
 }
 
 FIELD_TYPES = ("invoice", "contract", "case-study")
-# A [field] to fill in. [x] is a ticked box, [1] a source, [words](link) a link.
-FIELD = re.compile(r"\[(?!(?:[ xX]|\d{1,3})\])[^\]\n]+\](?!\()")
+# A [field] to fill in. [x] is a ticked box, [1] a source, [words](link) a link and
+# \[words\] plain text.
+FIELD = re.compile(r"(?<!\\)\[(?!(?:[ xX]|\d{1,3})\])[^\]\n]+\](?!\()")
 THAI_CHAR = re.compile(r"[฀-๿]")
 LATIN_WORD = re.compile(r"[A-Za-z][A-Za-z'\u2019-]*")
 EMOJI = re.compile("[\U0001f300-\U0001faff☀-➿⭐✅❌]")
@@ -921,6 +922,8 @@ def check_shape(lines: list[Line], findings: list[Finding], doc_type: str) -> No
         for group, keys in shape.items():
             if group not in found and any(key in title for key in keys):
                 found[group] = position
+                if doc_type == "case-study":
+                    break  # "Results before launch" is not also the result
     missing = [group for group in shape if group not in found]
     if missing:
         names = ", ".join(missing)
@@ -1011,7 +1014,7 @@ def check_fields(text: str, findings: list[Finding], doc_type: str) -> None:
                 "high",
                 1,
                 f"ยังมีช่องในวงเล็บเหลี่ยมที่ไม่ได้กรอก {len(left)} ช่อง",
-                "กรอกข้อมูลจริงให้ครบ หรือลบบรรทัดที่ไม่ใช้",
+                "กรอกข้อมูลจริงให้ครบ หรือลบบรรทัดที่ไม่ใช้ ถ้าเป็นข้อความจริงให้เขียน \\[ และ \\]",
                 ", ".join(left[:3])[:90],
             )
         )
@@ -1039,7 +1042,7 @@ def check_text(text: str, doc_type: str = "generic", path: str = "-") -> Report:
         check_english(lines, findings, words, outward)
         check_shape(lines, findings, doc_type)
         check_ready(lines, findings, doc_type)
-        check_fields(text, findings, doc_type)
+    check_fields(text, findings, doc_type)
     findings.sort(key=lambda f: (-SEVERITY_ORDER[f.severity], f.line))
     penalty = sum(SEVERITY_WEIGHT[f.severity] for f in findings)
     size = max(1.0, units(joined) / 400)

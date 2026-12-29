@@ -95,6 +95,7 @@ are listed at the top of `scripts/brand_kit.py`. Rules:
 Copy a blank one from `templates/` (`invoice`, `contract`, `case-study`, each
 `.th.md` and `.en.md`), fill every `[field]`, delete `status: template`, export.
 A `[field]` left anywhere, also in the settings at the top, blocks the file.
+Words that really stand in brackets, as in a quote, are written `\[like this\]`.
 Quote a field in the settings: `doc_id: "[number]"`.
 
 | Key | Used for |

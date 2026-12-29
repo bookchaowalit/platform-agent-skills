@@ -228,8 +228,8 @@ def bill(block: Items, lang: str) -> Bill:
             f"items: discount or paid is over the bill (total {total:,}, already paid {paid:,})"
         )
     # Tax is withheld from this payment only, on its part before VAT.
-    share = balance / total if total else Decimal(0)
-    held = money(net * share * withholding / 100)
+    # Divide last: a rounded share would lose a cent.
+    held = money(net * balance * withholding / (total * 100)) if total else total
     rows = result.totals
     if discount or tax:
         rows.append((words["subtotal"], show(subtotal)))
