@@ -578,6 +578,7 @@ class Templates(unittest.TestCase):
         self.assertEqual(run(text + array)[0], 0)
         nested = "\n````markdown\n```sh\n# Run it\n```\n````\n"
         self.assertEqual(run(text + nested)[0], 0)
+        self.assertEqual(run(text + "\nFor `[client's name]`.\n")[0], 1)
         self.assertEqual(run(text + "\nQuote `PO-[number]`.\n")[0], 1)
         self.assertEqual(run(text + "\nSee `sftp://[client]/in`.\n")[0], 1)
         link = "\n[List](https://example.com/main/TODO.md) and `a@example.com`.\n"
@@ -595,7 +596,9 @@ class Templates(unittest.TestCase):
         text = CASE.format(approved="")
         empty = text.split("The shop's own packing log")[0]
         self.assertEqual(run(empty)[0], 1)
-        self.assertEqual(run(empty + "---\n")[0], 1)
+        for nothing in ("---", "<BR>", '<br class="x">', "<p></p>"):
+            self.assertEqual(run(empty + nothing + "\n")[0], 1, nothing)
+        self.assertEqual(run(empty + "<https://example.com/log>\n")[0], 0)
         nested = text.replace("Packing now takes one hour.\n", "")
         nested = nested.replace("## Where the numbers", "### Where the numbers")
         self.assertEqual(run(nested)[0], 1)

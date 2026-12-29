@@ -43,6 +43,7 @@ NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+")
 # "2 hours 30 minutes" are more than one plain number.
 COUNTS = r"(?:half|quarter|dozen|gross|hundred|thousand|lakh|crore|[mbtr]+illion|[mbt]l?n|mil)s?(?![\w-])"
 THAI_COUNTS = "ครึ่ง|โหล|(?<!ส)ร้อย|พัน(?!ธ)|หมื่น|แสน|ล้าน"
+# On purpose: 3m is refused, as it is read as three million too; metres are written 3 m.
 QUANTITY = re.compile(
     rf"([\d,.]+)(?:(?!\s*[kKMB](?![\w/])|m(?![\w/])|(?i:\s*(?:{COUNTS})|.*(?:{THAI_COUNTS})))\s*(?:[^\W\d_]|\()[^\s\d]*)?"
 )
@@ -226,7 +227,7 @@ def bill(block: Items, lang: str) -> Bill:
             count = None  # 3\u00bd hours
         if not count and not LEFTOVER.search(quantity):
             raise ValueError(
-                f"items: quantity must be one number and a unit, like 3 pages, got {quantity!r}"
+                f"items: quantity must be one number and a unit, like 3 pages or 3 m, got {quantity!r}"
             )
         many = _decimal(count.group(1), "quantity") if count else None
         each = _decimal(price, "price")

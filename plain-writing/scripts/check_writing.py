@@ -1083,6 +1083,9 @@ def check_ready(lines: list[Line], findings: list[Finding], doc_type: str) -> No
         )
 
 
+TAG_OR_RULE = re.compile(r"[-*_|\s]|</?[A-Za-z][\w-]*(?=[\s/>])[^>]*>")
+
+
 def _own_words(fence: re.Match[str]) -> str:
     ours = fence.group(2) in ("items", "kpi", "chart")
     return fence.group(3) if ours else ""
@@ -1093,7 +1096,7 @@ IN_CODE = re.compile(r"(?<!`)(`+)(?!`)([^\n]+?)(?<!`)\1(?!`)")
 
 def _field_in_code(span: re.Match[str]) -> str:
     """`[x]` is a field somebody forgot, `a[x]` is code."""
-    field = re.fullmatch(r"\s*\[[^\]\"'{}]+\]\s*", span.group(2))
+    field = re.fullmatch(r"\s*\[(?!\s*')[^\]\"{}]+\]\s*", span.group(2))
     address = re.search(r"://|@|[-#]\[", span.group(2))  # or a number like PO-[number]
     return span.group(2) if field or address else ""
 
@@ -1127,7 +1130,7 @@ def check_empty_sections(text: str, findings: list[Finding], doc_type: str) -> N
             rows = False
         elif not fence and re.match(r"\s*\|", line) and not rows:
             rows = bool(re.fullmatch(r"[\s|:-]+", line))  # column names say nothing yet
-        elif heads and re.sub(r"[-*_|\s]|<br\s*/?>", "", line):  # a rule is not content
+        elif heads and re.sub(TAG_OR_RULE, "", line):  # a rule is not content
             heads[-1] = (*heads[-1][:2], True)
     for i, (level, words, filled) in enumerate(heads):
         end = i + 1
