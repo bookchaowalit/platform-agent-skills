@@ -484,6 +484,10 @@ def split_row(line: str, table: bool = True) -> list[str]:
     i = 0
     while i < len(s):
         ch = s[i]
+        if s.startswith("\\\\", i) and not table and not fence:
+            buf.append("\\\\")  # a written backslash, so the next bar is a bar
+            i += 2
+            continue
         # In a table \| is a bar even inside code; a bill keeps its code as written.
         if s.startswith("\\|", i) and (table or not fence):
             buf.append("|")

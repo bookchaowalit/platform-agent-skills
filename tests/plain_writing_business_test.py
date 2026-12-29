@@ -283,6 +283,7 @@ class Invoice(unittest.TestCase):
         self.assertEqual(shown.count("cat\\|dog"), 2)
         row = "Site | 1 | 100\n```deploy``` setup | 1 | 200"
         self.assertIn("300.00", run(invoice(row))[2])
+        self.assertIn("Copy C:\\", run(invoice("Copy C:\\\\|1|100"))[2])
         for code in ("`build | deploy`", "``build | deploy``"):
             _, _, shown, _ = run(invoice(f"Configure {code} | 1 | 100"))
             self.assertEqual(shown.count("Configure build | deploy"), 2)
@@ -589,6 +590,10 @@ class Templates(unittest.TestCase):
         nested = "\n````markdown\n```sh\n# Run it\n```\n````\n"
         self.assertEqual(run(text + nested)[0], 0)
         self.assertEqual(run(text + "\nFor `[client's name]`.\n")[0], 1)
+        bad = "\n[Log](https://example.com/[TODO])\n"
+        self.assertEqual(run(text + bad)[0], 1)
+        host = "\n[Log](https://[2001:db8::1]/log)\n"
+        self.assertEqual(run(text + host)[0], 0)
         self.assertEqual(run(text + "\nQuote `PO [number]`.\n")[0], 1)
         self.assertEqual(run(text + "\nRun `deploy [options]`.\n")[0], 0)
         self.assertEqual(run(text + "\nQuote `PO-[number]`.\n")[0], 1)

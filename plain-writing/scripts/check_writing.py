@@ -1210,9 +1210,12 @@ def check_fields(text: str, findings: list[Finding], doc_type: str) -> None:
         top = re.sub(r"(?m)^([\w-]+\s*:\s*)\[(.*)\]\s*$", r"\1\2", top)
         text = text[head.end() :]
     text = top + re.sub(IN_CODE, _field_in_code, text)
-    # TODO in an address is a file or a status, not a word left behind.
+    # TODO in an address is a file or a status, and [2001:db8::1] a computer.
+    text = re.sub(r"(?<=://)\[[\da-fA-F]*:[\da-fA-F:.]*\]", "host", text)
     text = re.sub(
-        r"https?://[^\s)>]+", lambda url: re.sub(r"TODO|TBD", "", url.group()), text
+        r"https?://[^\s)>]+",
+        lambda url: re.sub(r"(?<!\[)(?:TODO|TBD)", "x", url.group()),
+        text,
     )
     left = FIELD.findall(ESCAPED.sub("", text))
     if left:
