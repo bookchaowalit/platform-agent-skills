@@ -1107,12 +1107,17 @@ def check_empty_sections(text: str, findings: list[Finding], doc_type: str) -> N
         return
     text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
     text = re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.DOTALL)
-    fence = rows = False
+    fence = ""
+    rows = False
     heads: list[tuple[int, str, bool]] = []  # level, words, has something under it
     for line in text.splitlines():
-        if re.match(r"\s*(```|~~~)", line):
-            fence = not fence
+        mark = re.match(r"\s*(`{3,}|~{3,})(.*)", line)
+        if mark and not fence:
+            fence = mark.group(1)
             continue  # the block counts by what is in it
+        if mark and mark.group(1).startswith(fence) and not mark.group(2).strip():
+            fence = ""
+            continue
         heading = None if fence else re.match(r"\s{0,3}(#{1,4})\s+(.+)", line)
         if heading:
             heads.append((len(heading.group(1)), heading.group(2), False))

@@ -630,6 +630,8 @@ def parse_items(text: str) -> Items:
         tag = re.search(rf"</?(?i:{HTML_TAGS})(?=[\s/>])[^>]*>", words)
         if tag:  # it would be left out of the bill without a word
             raise ValueError(f"items: write \\< for a real <, got {tag.group(0)!r}")
+        if re.search(r"~~.+?~~", words):
+            raise ValueError(f"items: take out the struck-out words, got {line!r}")
         cells = split_row(line)
         # Only the words may carry marks: a struck-out price is not a price.
         cells[0] = plain(parse_inline(cells[0]))

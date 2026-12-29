@@ -263,6 +263,10 @@ class Invoice(unittest.TestCase):
         _, _, shown, _ = run(invoice("T-shirt \\<small\\> | 1 | 100"))
         self.assertIn("T-shirt &lt;small&gt;", shown)
 
+    def test_struck_out_words_are_not_billed(self) -> None:
+        code, _, _, err = run(invoice("~~Yearly~~ Monthly | 1 | 100"))
+        self.assertEqual((code, "struck-out" in err), (2, True))
+
     def test_a_bar_inside_code_does_not_split_a_line(self) -> None:
         _, _, shown, _ = run(invoice("The \\` key | 1 | 100"))
         self.assertEqual(shown.count("The ` key"), 2)
@@ -570,6 +574,8 @@ class Templates(unittest.TestCase):
         self.assertEqual(run(text + "\nUse order `[PO number]` here.\n")[0], 1)
         array = """\nIt sends `["paid", "shipped"]` back.\n"""
         self.assertEqual(run(text + array)[0], 0)
+        nested = "\n````markdown\n```sh\n# Run it\n```\n````\n"
+        self.assertEqual(run(text + nested)[0], 0)
         self.assertEqual(run(text + "\nSee `sftp://[client]/in`.\n")[0], 1)
         link = "\n[List](https://example.com/main/TODO.md) and `a@example.com`.\n"
         self.assertEqual(run(text + link)[0], 0)
