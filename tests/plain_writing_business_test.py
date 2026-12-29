@@ -161,6 +161,8 @@ class Sums(unittest.TestCase):
             "3 (sets)",
             "3 xylophones",
             "3 half-days",
+            "3 พันธุ์",
+            "3 สร้อย",
         ):
             with self.subTest(quantity=quantity):
                 self.assertEqual(bill(f"Work | {quantity} | 10").due, Decimal("30.00"))
@@ -537,6 +539,8 @@ class Templates(unittest.TestCase):
         self.assertEqual(run(text + "\n~~~\ndeploy [options]\n~~~\n")[0], 0)
         self.assertEqual(run(text + "\nWe read `items[id]` first.\n")[0], 0)
         self.assertEqual(run(text + "\nUse order `[PO number]` here.\n")[0], 1)
+        spans = "\nUse `[0]` first. Ask [contact] to check `packing.csv`.\n"
+        self.assertEqual(run(text + spans)[0], 1)
         self.assertNotIn("DIV", run(text + "\n<DIV>Notes</DIV>\n")[2])
         card = "\n```kpi\n[number] | Orders\n```\n"
         self.assertEqual(run(text + diagram + card)[0], 1)
@@ -546,6 +550,8 @@ class Templates(unittest.TestCase):
         empty = text.split("The shop's own packing log")[0]
         self.assertEqual(run(empty)[0], 1)
         self.assertEqual(run(empty + "---\n")[0], 1)
+        moved = empty.replace("## Where the numbers", "  ## Where the numbers")
+        self.assertEqual(run(moved)[0], 1)
         self.assertEqual(run(empty + "```text\n```\n")[0], 1)
         table = empty + "| Number | From |\n|---|---|\n"
         self.assertEqual(run(table)[0], 1)

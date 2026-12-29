@@ -1081,6 +1081,11 @@ def _own_words(fence: re.Match[str]) -> str:
     return fence.group(3).replace("`", "") if ours else ""  # a `[field]` is one too
 
 
+def _field_in_code(span: re.Match[str]) -> str:
+    """`[x]` is a field somebody forgot, `a[x]` is code."""
+    return span.group(2) if span.group(2).lstrip().startswith("[") else ""
+
+
 def check_empty_sections(text: str, findings: list[Finding], doc_type: str) -> None:
     """A heading with nothing under it; a card, chart or picture counts as something."""
     if doc_type not in FIELD_TYPES:
@@ -1093,7 +1098,7 @@ def check_empty_sections(text: str, findings: list[Finding], doc_type: str) -> N
         if re.match(r"\s*(```|~~~)", line):
             fence = not fence
             continue  # the block counts by what is in it
-        heading = None if fence else re.match(r"(#{1,4})\s+(.+)", line)
+        heading = None if fence else re.match(r"\s{0,3}(#{1,4})\s+(.+)", line)
         if heading:
             heads.append((len(heading.group(1)), heading.group(2), False))
             rows = False
@@ -1131,9 +1136,7 @@ def check_fields(text: str, findings: list[Finding], doc_type: str) -> None:
         top = re.sub(r"(?m)^\s*#.*$", "", head.group(0))
         top = re.sub(r"(?m)^([\w-]+\s*:\s*)\[(.*)\]\s*$", r"\1\2", top)
         text = text[head.end() :]
-    text = top + re.sub(
-        r"(`+)(?!\s*\[)[^\n]+?\1", "", text
-    )  # `[x]` is a field, `a[x]` not
+    text = top + re.sub(r"(`+)([^\n]+?)\1", _field_in_code, text)
     left = FIELD.findall(ESCAPED.sub("", text))
     if left:
         findings.append(

@@ -41,7 +41,7 @@ DECIMALS |= {"CLF": 4, "UYW": 4}
 NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+")
 # A number, then one word for the unit, without digits or a number word. "1 000", "1/2", "2 x 3", "1e3", "50%", "3k" and
 # "2 hours 30 minutes" are more than one plain number.
-COUNTS = r"(?:half|quarter|dozen|hundred|thousand|million)(?![\w-])|ครึ่ง|โหล|ร้อย|พัน|หมื่น|แสน|ล้าน"
+COUNTS = r"(?:half|quarter|dozen|hundred|thousand|million)(?![\w-])|ครึ่ง|โหล|(?<!ส)ร้อย|พัน(?!ธ)|หมื่น|แสน|ล้าน"
 QUANTITY = re.compile(
     rf"([\d,.]+)(?:(?!\s*[kKM]\b|m\b|(?i:.*(?:{COUNTS})))\s*(?:[^\W\d_]|\()[^\s\d]*)?"
 )
