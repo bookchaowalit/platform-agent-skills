@@ -310,6 +310,7 @@ class Invoice(unittest.TestCase):
         for old, new, reason in (
             ("doc_id: INV-2027-001\n", "", "doc_id"),
             ("payment: [Sample Bank, Account 000-0]\n", "", "payment"),
+            ("Sample Bank, Account 000-0", "Sample Bank", "PromptPay"),
             ("due: 2027-01-12", "due: 2027-01-01", "before"),
             ("due: 2027-01-12", "due: 12/01/2027", "2027-01-31"),
             ("doc_id: INV-2027-001", "doc_id: [INV-1]", "quotes"),
@@ -526,7 +527,7 @@ class Templates(unittest.TestCase):
         self.assertEqual(check_writing.check_text(word, "case-study").verdict, "ready")
 
     def test_words_that_mean_not_yet_block_an_invoice(self) -> None:
-        for word in ("TBD", "TODO", "{{account}}", "`[SKU]`"):
+        for word in ("TBD", "TODO", "{{account}}", "`{{order}}`", "`[SKU]`"):
             with self.subTest(word=word):
                 for text in (
                     invoice(f"Work {word} | 1 | 100"),
@@ -614,7 +615,16 @@ class Templates(unittest.TestCase):
         text = CASE.format(approved="")
         empty = text.split("The shop's own packing log")[0]
         self.assertEqual(run(empty)[0], 1)
-        for nothing in ("---", ">", "1.", "+", "<BR>", '<br class="x">', "<p></p>"):
+        for nothing in (
+            "---",
+            "- [ ]",
+            ">",
+            "1.",
+            "+",
+            "<BR>",
+            '<br class="x">',
+            "<p></p>",
+        ):
             self.assertEqual(run(empty + nothing + "\n")[0], 1, nothing)
         self.assertEqual(run(empty + "<https://example.com/log>\n")[0], 0)
         nested = text.replace("Packing now takes one hour.\n", "")

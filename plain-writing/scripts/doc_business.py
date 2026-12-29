@@ -512,6 +512,11 @@ def validate(
     missing = [key for key in needed if not re.search(r"\w", doc.meta_str(key))]
     if missing:
         raise ValueError(f"{layout} needs {', '.join(missing)} at the top of the file")
+    pay = doc.meta_str("payment")
+    if layout == "invoice" and not blank and not re.search(r"\d|@|://|\[", pay):
+        raise ValueError(
+            "payment needs an account or PromptPay number, or a link to pay at"
+        )
     days = {}
     for key in ("date", "due"):
         value = doc.meta_str(key)

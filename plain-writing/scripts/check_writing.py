@@ -1107,7 +1107,7 @@ def check_ready(lines: list[Line], findings: list[Finding], doc_type: str) -> No
 
 
 TAG_OR_RULE = re.compile(
-    r"^\s*\d+[.)]\s*$|[-+*_|>\s]|</?[A-Za-z][\w-]*(?=[\s/>])[^>]*>"
+    r"^\s*\d+[.)]\s*$|\[[ xX]\]|[-+*_|>\s]|</?[A-Za-z][\w-]*(?=[\s/>])[^>]*>"
 )
 
 
@@ -1203,6 +1203,8 @@ def check_fields(text: str, findings: list[Finding], doc_type: str) -> None:
     )
     # In a web address, filter[status]= is the name of a setting; its value is not.
     text = re.sub(r"(?<=[?&])[\w-]+(?:\[[^\]\s]*\])+(?==)", "", text)
+    if doc_type != "case-study":  # a bill or a contract has no use for template code
+        text = re.sub(r"`+(\{\{[^}`\n]+\}\})`+", r"\1", text)
     head = re.match(r"---\n.*?\n---\n", text, flags=re.DOTALL)
     top = ""
     if head:  # drop remarks, and the brackets that make a list
