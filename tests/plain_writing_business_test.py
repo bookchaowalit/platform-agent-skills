@@ -434,6 +434,11 @@ class Templates(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 export_doc.main([str(source), "--to", "docx"])
             word = check_writing.read_docx(source.with_suffix(".docx"))
+            source.write_text(text + "![](lost.png)\n", encoding="utf-8")
+            shown = io.StringIO()
+            with redirect_stderr(shown), redirect_stdout(io.StringIO()):
+                code = export_doc.main([str(source), "--to", "docx"])
+        self.assertEqual((code, "lost.png" in shown.getvalue()), (2, True))
         self.assertIn("![](picture)", word)
         self.assertEqual(check_writing.check_text(word, "case-study").verdict, "ready")
 
@@ -446,6 +451,25 @@ class Templates(unittest.TestCase):
                 ):
                     report = check_writing.check_text(text, "invoice")
                     self.assertEqual(report.verdict, "revise")
+
+    def test_a_table_emptied_in_word_is_not_a_source(self) -> None:
+        text = CASE.format(approved="").split("The shop's own packing log")[0]
+        text += "| Number | From |\n|---|---|\n| 12 | Log |\n"
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "doc.md"
+            source.write_text(text, encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                export_doc.main([str(source), "--to", "docx"])
+            full = source.with_suffix(".docx")
+            cut = Path(folder) / "cut.docx"
+            with zipfile.ZipFile(full) as old, zipfile.ZipFile(cut, "w") as new:
+                page = old.read("word/document.xml").decode("utf-8")
+                start = page.rindex("<w:tr>")
+                end = page.index("</w:tr>", start) + len("</w:tr>")
+                new.writestr("word/document.xml", page[:start] + page[end:])
+            words = [check_writing.read_docx(path) for path in (full, cut)]
+        found = [check_writing.check_text(w, "case-study").verdict for w in words]
+        self.assertEqual(found, ["ready", "revise"])
 
     def test_real_brackets_can_be_written(self) -> None:
         text = CASE.format(approved="") + "\n> \\[The list\\] saves us an hour.\n"

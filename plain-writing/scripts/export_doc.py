@@ -1686,6 +1686,10 @@ def export(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
         doc_business.validate(
             doc, doc.blocks, opts.layout, opts.lang, opts.check_type == "template"
         )
+        pictures = [block for block in doc.blocks if isinstance(block, Image)]
+        for block in pictures if opts.check_type != "template" else []:
+            if not image_path(block, source.parent):
+                raise ValueError(f"picture not found: {block.src}")
     report = check_writing.check_text(text, opts.check_type, str(source))
     check_visual_words(doc, report, opts.check_type)
     result["check"] = {
