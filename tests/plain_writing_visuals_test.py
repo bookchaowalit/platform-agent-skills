@@ -387,6 +387,16 @@ class LayoutTests(ExportTests):
 
 
 class FileTests(unittest.TestCase):
+    def test_printed_letters_are_counted(self) -> None:
+        for text, count in (
+            (b"(100% (done)) Tj (Quarterly) Tj", 20),
+            (b"[(a]b) -20 <00470048>] TJ", 5),
+            (b"(a\\)b\\051) Tj", 4),
+            (b"% (gone) Tj\n(kept) Tj", 4),
+            (b"(open <0047> Tj", 1),
+        ):
+            self.assertEqual(check_pdf._glyphs(text), count, text)
+
     def test_words_on_a_painted_page_count(self) -> None:
         for text, expected in (
             (b"BT (Quarterly report) Tj ET", False),

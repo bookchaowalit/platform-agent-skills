@@ -276,19 +276,37 @@ def loose_fonts(objects: dict[int, bytes]) -> set[str]:
     return loose
 
 
+def _literal_pattern() -> bytes:
+    """(text) as PDF writes it: escapes, and brackets in pairs, three deep."""
+    inner = rb"(?:\\.|[^\\()])*"
+    for _ in range(3):
+        inner = rb"(?:\\.|[^\\()]|\(" + inner + rb"\))*"
+    return rb"\(" + inner + rb"\)"
+
+
+TEXT_OR_COMMENT = re.compile(rb"(" + _literal_pattern() + rb")|%[^\r\n]*", re.DOTALL)
+
+
+def glyph_codes(content: bytes) -> bytes:
+    """Write (abc) as <...> with four digits a letter, and drop comments."""
+
+    def plain(match: re.Match[bytes]) -> bytes:
+        if not match.group(1):
+            return b""
+        letters = re.sub(
+            rb"\\(?:[0-7]{1,3}|.)", b"x", match.group(1)[1:-1], flags=re.DOTALL
+        )
+        return b"<" + b"0001" * len(letters) + b">"
+
+    return TEXT_OR_COMMENT.sub(plain, content)
+
+
 def _glyphs(content: bytes) -> int:
     """Count printed characters: <0047> Tj, (abc) Tj and arrays of both."""
-    total = 0
-    # a comment runs from % to the end of the line, but not inside (text)
-    content = re.sub(
-        rb"(\((?:\\.|[^\\()])*\))|%[^\r\n]*", lambda m: m.group(1) or b"", content
+    shown = re.findall(rb"(<[0-9A-Fa-f\s]*>|\[[^\]]*\])\s*T[jJ]", glyph_codes(content))
+    return sum(
+        len(h) // 4 or 1 for s in shown for h in re.findall(rb"<([0-9A-Fa-f]+)>", s)
     )
-    for shown in re.findall(
-        rb"((?:<[0-9A-Fa-f\s]*>|\((?:\\.|[^\\()])*\)|\[[^\]]*\]))\s*T[jJ]", content
-    ):
-        total += sum(len(h) // 4 or 1 for h in re.findall(rb"<([0-9A-Fa-f]+)>", shown))
-        total += sum(len(s) for s in re.findall(rb"\(((?:\\.|[^\\()])*)\)", shown))
-    return total
 
 
 def look_at_file(data: bytes) -> LayoutReport:
@@ -340,8 +358,7 @@ def look_at_file(data: bytes) -> LayoutReport:
             )
     for number, content in enumerate(contents, 1):
         # glyph 0 is the empty box a font draws for a letter it does not have
-        codes = re.sub(rb"\((?:\\.|[^\\()])*\)", b"", content)
-        shown = re.findall(rb"<((?:[0-9A-Fa-f]{4})+)>", codes)
+        shown = re.findall(rb"<((?:[0-9A-Fa-f]{4})+)>", glyph_codes(content))
         if any(b"0000" in {h[i : i + 4] for i in range(0, len(h), 4)} for h in shown):
             add(
                 Finding(
