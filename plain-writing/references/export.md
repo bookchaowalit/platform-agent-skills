@@ -50,7 +50,7 @@ more columns, or with `orientation: landscape`.
 | `doc_id`, `version`, `date` (or `updated`), `status` | Cover details and header |
 | `client` (or `prepared_for`), `author` (or `prepared_by`, `owner`) | Cover details; `author` is also the DOCX author |
 | `to`, `from`, `cc`, `subject` | Memo heading |
-| `brand`, `color`, `footer` | Brand line, accent colour (`#1f4e79` default), footer text; `--brand`, `--color`, `--footer` override |
+| `brand`, `color`, `footer` | Brand line, accent colour (`#1f4e79` default), footer text; `--brand`, `--color`, `--footer` override. A `brand` that has a kit brings its own colour, fonts, logo and footer, see Brand kits |
 | `logo` | PNG, JPEG or SVG file, path from the document; `--logo` overrides. On the cover or above the title, and small in the page header after page 1 (PDF). A wrong path stops the export |
 | `signoff: [ผู้จัดทำ, ผู้อนุมัติ]` | Signature boxes at the end, two per row |
 | `note` | Replaces the draft or template note on the cover |
@@ -58,6 +58,34 @@ more columns, or with `orientation: landscape`.
 
 `status: draft`, `review` or `proposed` adds the draft label and the cover note
 "not binding until signed".
+
+## Brand kits
+
+`brand: example-shop` (the kit's folder name, its `name` or an alias) gives the
+document that brand's colour, fonts, logo and footer. `color`, `logo` and
+`footer` in the document still win. A brand without a kit stays a plain brand
+line in the default look. The run prints which kit it used; `brand_kit` in the
+JSON summary is `null` when there was none.
+
+```bash
+python3 plain-writing/scripts/brand_kit.py          # the kits on this machine
+python3 plain-writing/scripts/brand_kit.py check    # exit 1 when one is broken
+```
+
+Kits are folders with a `kit.json` in `~/.config/plain-writing/brands` (or the
+folders in `PLAIN_WRITING_BRANDS`). They are kept in a private repository, never
+here: they name clients and brands that must not be linked in public. The fields
+are listed at the top of `scripts/brand_kit.py`. Rules:
+
+- `color` is used for headings and under white table text, so it needs a
+  contrast of 4.5 on white. For a pale brand colour, use the brand's darker one and put the pale one in `accent`, which only decorates
+  (cover band, title line).
+- Every font named in `body` or `heading` needs a file in `font_files`, with a
+  licence that allows embedding, one file per weight (no variable fonts). List the Latin font first and the Thai one last.
+- A broken kit stops the export instead of sending a half-branded file.
+- The DOCX names the kit's fonts but does not carry them: a reader without them
+  sees a substitute. Send the PDF when the look matters. `logo_docx` is the PNG
+  for Word, which cannot take the SVG.
 
 ## Number cards and charts
 

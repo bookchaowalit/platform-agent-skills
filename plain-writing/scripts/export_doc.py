@@ -43,6 +43,7 @@ from xml.etree import ElementTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import brand_kit
 import check_pdf
 import check_writing
 import doc_charts
@@ -145,6 +146,14 @@ class Options:
     font_dir: Path | None = None
     base_dir: Path = Path(".")
     logo: Path | None = None
+    kit: brand_kit.Kit | None = None
+    logo_docx: Path | None = None
+    accent: str = ""
+
+    def font_stack(self, part: str = "body") -> str:
+        """The kit's fonts first, then the ones every document falls back to."""
+        families = getattr(self.kit, part) if self.kit else []
+        return "".join(f"'{f}'," for f in families) + FONT_STACK
 
 
 @dataclass
@@ -427,6 +436,11 @@ def logo_header_css(path: Path) -> str:
     )
 
 
+def brand_spacing(brand: str) -> int:
+    """Wide letters suit a Latin brand line; Thai words fall apart with them."""
+    return 0 if re.search("[\u0e00-\u0e7f]", brand) else 3
+
+
 def _css_str(value: str) -> str:
     return value.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ")
 
@@ -482,7 +496,7 @@ def render_html(p: Prepared) -> str:
             for role in p.signoff
         )
         parts.append(f'<section class="signoff">{boxes}</section>')
-    fonts = ""
+    fonts = opts.kit.font_css() if opts.kit else ""
     if opts.font_dir:
         for weight, name in ((400, "Sarabun-Regular.ttf"), (700, "Sarabun-Bold.ttf")):
             font = opts.font_dir / name
@@ -494,7 +508,7 @@ def render_html(p: Prepared) -> str:
         if opts.layout in COVER_TYPES
         else "@page:first{@top-left{content:none}@top-right{content:none}}"
     )
-    muted = "font-family:" + FONT_STACK + ";font-size:8pt;color:#8a8984"
+    muted = "font-family:" + opts.font_stack() + ";font-size:8pt;color:#8a8984"
     head_logo = logo_header_css(opts.logo) if opts.logo else ""
     # Without this the first page of a cover layout would still paint the logo.
     first = first.replace(
@@ -507,10 +521,11 @@ def render_html(p: Prepared) -> str:
  @bottom-left{{content:'{_css_str(opts.footer)}';{muted}}}
  @bottom-right{{content:'{labels["page"]} ' counter(page) ' / ' counter(pages);{muted}}}}}
 {first}
-:root{{--ink:#1f1f1d;--muted:#5d5c58;--brand:{color};--brand-soft:{_soft(color)};--line:#d9dce2}}
-body{{font-family:{FONT_STACK};font-size:11pt;line-height:1.65;color:var(--ink);background:#fff;margin:0}}
+:root{{--ink:#1f1f1d;--muted:#5d5c58;--brand:{color};--accent:{opts.accent or color};--brand-soft:{_soft(color)};--line:#d9dce2}}
+body{{font-family:{opts.font_stack()};font-size:11pt;line-height:1.65;color:var(--ink);background:#fff;margin:0}}
 p,li{{orphans:3;widows:3}}
-h1.doc-h1{{font-size:20pt;color:var(--brand);margin:0 0 12px;border-bottom:3px solid var(--brand);padding-bottom:6px}}
+h1,h2,h3,h4{{font-family:{opts.font_stack("heading")}}}
+h1.doc-h1{{font-size:20pt;color:var(--brand);margin:0 0 12px;border-bottom:3px solid var(--accent);padding-bottom:6px}}
 h2{{font-size:15.5pt;color:var(--brand);margin:26px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--line);break-after:avoid}}
 h3{{font-size:12.5pt;margin:18px 0 6px;break-after:avoid}}
 h4{{font-size:11.5pt;color:var(--muted);margin:14px 0 4px;break-after:avoid}}
@@ -534,8 +549,8 @@ hr{{border:none;border-top:1px solid var(--line);margin:18px 0}}
 .pb{{break-after:page}}
 .missing{{color:#a33}}
 .cover{{break-after:page}}
-.band{{height:5mm;background:var(--brand);margin-bottom:58mm}}
-.brand{{color:var(--brand);font-weight:700;letter-spacing:3px;font-size:11pt}}
+.band{{height:5mm;background:var(--accent);margin-bottom:58mm}}
+.brand{{color:var(--brand);font-weight:700;letter-spacing:{brand_spacing(opts.brand)}px;font-size:11pt}}
 .sub{{color:var(--muted);font-size:10.5pt;margin-top:4px;max-width:140mm}}
 .ct{{font-size:26pt;line-height:1.3;color:var(--ink);margin:14px 0 26px}}
 .meta{{width:auto;min-width:95mm;font-size:10.5pt}} .meta th{{width:36mm;background:var(--brand-soft);color:var(--ink);border-color:var(--line);text-align:left}}
@@ -555,7 +570,9 @@ a{{color:var(--brand)}}
     if state["mermaid"]:
         mermaid = (
             '<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>'
-            '<script>mermaid.initialize({startOnLoad:true,theme:"base",fontFamily:"Sarabun",'
+            '<script>mermaid.initialize({startOnLoad:true,theme:"base",fontFamily:"'
+            + opts.font_stack()
+            + '",'
             'themeVariables:{primaryColor:"#eef2f7",primaryBorderColor:"'
             + color
             + '",lineColor:"#52514e"}});</script>'
@@ -684,7 +701,15 @@ def image_size(data: bytes) -> tuple[int, int] | None:
 class DocxWriter:
     def __init__(self, p: Prepared) -> None:
         self.p = p
-        self.font = "Sarabun"
+        kit = p.opts.kit
+        # Word takes one font for Latin and one for Thai: the ends of the stack.
+        self.fonts = (
+            (kit.body[0], kit.body[-1]) if kit and kit.body else ("Sarabun",) * 2
+        )
+        self.heads = (
+            (kit.heading[0], kit.heading[-1]) if kit and kit.heading else self.fonts
+        )
+        self.font = self.fonts[1]
         self.color = p.opts.color.lstrip("#").upper()
         self.soft = _soft(p.opts.color).lstrip("#").upper()
         self.rels: list[tuple[str, str, str, bool]] = []  # id, type, target, external
@@ -934,7 +959,7 @@ class DocxWriter:
 
     def logo(self) -> str:
         """The logo above the brand line; Word cannot take the SVG, so that one is left out."""
-        path = self.p.opts.logo
+        path = self.p.opts.logo_docx or self.p.opts.logo
         if not path or path.suffix.lower() == ".svg":
             return ""
         data = path.read_bytes()
@@ -1024,7 +1049,8 @@ class DocxWriter:
         p, opts = self.p, self.p.opts
         out = []
         if opts.layout in COVER_TYPES:
-            band = f'<w:shd w:val="clear" w:color="auto" w:fill="{self.color}"/>'
+            accent = (opts.accent or opts.color).lstrip("#").upper()
+            band = f'<w:shd w:val="clear" w:color="auto" w:fill="{accent}"/>'
             out.append(
                 self.para(
                     self.run(" ", size=14),
@@ -1037,7 +1063,12 @@ class DocxWriter:
             if opts.brand:
                 out.append(
                     self.para(
-                        self.run(opts.brand, bold=True, color=self.color, spacing=40),
+                        self.run(
+                            opts.brand,
+                            bold=True,
+                            color=self.color,
+                            spacing=brand_spacing(opts.brand) * 13,
+                        ),
                         "CoverBrand",
                     )
                 )
@@ -1067,7 +1098,12 @@ class DocxWriter:
             if opts.brand:
                 out.append(
                     self.para(
-                        self.run(opts.brand, bold=True, color=self.color, spacing=40),
+                        self.run(
+                            opts.brand,
+                            bold=True,
+                            color=self.color,
+                            spacing=brand_spacing(opts.brand) * 13,
+                        ),
                         "CoverBrand",
                     )
                 )
@@ -1080,7 +1116,12 @@ class DocxWriter:
             if opts.brand:
                 out.append(
                     self.para(
-                        self.run(opts.brand, bold=True, color=self.color, spacing=40),
+                        self.run(
+                            opts.brand,
+                            bold=True,
+                            color=self.color,
+                            spacing=brand_spacing(opts.brand) * 13,
+                        ),
                         "CoverBrand",
                     )
                 )
@@ -1185,8 +1226,15 @@ class DocxWriter:
         return f'<w:tabs><w:tab w:val="right" w:pos="{self.text_w}"/></w:tabs>'
 
     def styles_xml(self) -> str:
-        f = self.font
-        fonts = f'<w:rFonts w:ascii="{f}" w:hAnsi="{f}" w:cs="{f}" w:eastAsia="{f}"/>'
+
+        def rfonts(pair: tuple[str, ...]) -> str:
+            latin, thai = pair
+            return (
+                f'<w:rFonts w:ascii="{latin}" w:hAnsi="{latin}" '
+                f'w:cs="{thai}" w:eastAsia="{thai}"/>'
+            )
+
+        fonts, heads = rfonts(self.fonts), rfonts(self.heads)
 
         def style(
             sid: str,
@@ -1238,7 +1286,7 @@ class DocxWriter:
                 "Title",
                 "Title",
                 '<w:keepNext/><w:spacing w:before="0" w:after="200"/>',
-                f'<w:b/><w:bCs/><w:color w:val="{c}"/><w:sz w:val="40"/><w:szCs w:val="40"/>',
+                f'{heads}<w:b/><w:bCs/><w:color w:val="{c}"/><w:sz w:val="40"/><w:szCs w:val="40"/>',
                 extra="<w:qFormat/>",
             ),
             style(
@@ -1255,21 +1303,21 @@ class DocxWriter:
                 "Heading1",
                 "heading 1",
                 f'<w:keepNext/><w:keepLines/>{heading_border}<w:spacing w:before="400" w:after="120"/><w:outlineLvl w:val="0"/>',
-                f'<w:b/><w:bCs/><w:color w:val="{c}"/><w:sz w:val="31"/><w:szCs w:val="31"/>',
+                f'{heads}<w:b/><w:bCs/><w:color w:val="{c}"/><w:sz w:val="31"/><w:szCs w:val="31"/>',
                 extra='<w:next w:val="Normal"/><w:qFormat/>',
             ),
             style(
                 "Heading2",
                 "heading 2",
                 '<w:keepNext/><w:keepLines/><w:spacing w:before="280" w:after="80"/><w:outlineLvl w:val="1"/>',
-                '<w:b/><w:bCs/><w:sz w:val="25"/><w:szCs w:val="25"/>',
+                f'{heads}<w:b/><w:bCs/><w:sz w:val="25"/><w:szCs w:val="25"/>',
                 extra='<w:next w:val="Normal"/><w:qFormat/>',
             ),
             style(
                 "Heading3",
                 "heading 3",
                 '<w:keepNext/><w:keepLines/><w:spacing w:before="200" w:after="60"/><w:outlineLvl w:val="2"/>',
-                '<w:b/><w:bCs/><w:color w:val="5D5C58"/><w:sz w:val="23"/><w:szCs w:val="23"/>',
+                f'{heads}<w:b/><w:bCs/><w:color w:val="5D5C58"/><w:sz w:val="23"/><w:szCs w:val="23"/>',
                 extra='<w:next w:val="Normal"/><w:qFormat/>',
             ),
             style(
@@ -1287,7 +1335,7 @@ class DocxWriter:
                 "Code",
                 "Code",
                 '<w:shd w:val="clear" w:color="auto" w:fill="F4F5F7"/><w:spacing w:after="160" w:line="240" w:lineRule="auto"/>',
-                f'<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:cs="{f}" w:eastAsia="{f}"/><w:sz w:val="17"/><w:szCs w:val="17"/>',
+                f'<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:cs="{self.font}" w:eastAsia="{self.font}"/><w:sz w:val="17"/><w:szCs w:val="17"/>',
             ),
             style(
                 "TableText",
@@ -1322,7 +1370,7 @@ class DocxWriter:
                 "TOCHeading",
                 "TOC Heading",
                 '<w:spacing w:before="0" w:after="240"/>',
-                f'<w:b/><w:bCs/><w:color w:val="{c}"/><w:sz w:val="31"/><w:szCs w:val="31"/>',
+                f'{heads}<w:b/><w:bCs/><w:color w:val="{c}"/><w:sz w:val="31"/><w:szCs w:val="31"/>',
             ),
             style(
                 "TOC1",
@@ -1527,12 +1575,19 @@ def write_docx(p: Prepared, out: Path) -> None:
 
 def build_options(doc: Document, args: argparse.Namespace, source: Path) -> Options:
     layout, check_type = resolve_types(doc, args.doc_type)
-    color = args.color or doc.meta_str("color") or DEFAULT_COLOR
+    brand = args.brand if args.brand is not None else doc.meta_str("brand")
+    kit = brand_kit.find(brand)
+    color = args.color or doc.meta_str("color") or (kit.color if kit else DEFAULT_COLOR)
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
         raise ValueError(f"color must look like #1f4e79, got {color!r}")
-    brand = args.brand if args.brand is not None else doc.meta_str("brand")
+    # A colour chosen for this document also replaces the kit's decoration colour.
+    accent = kit.accent if kit and color == kit.color else color
+    if kit:
+        brand = kit.name
     footer = (
-        args.footer if args.footer is not None else (doc.meta_str("footer") or brand)
+        args.footer
+        if args.footer is not None
+        else (doc.meta_str("footer") or (kit.footer if kit else brand))
     )
     lang = doc.meta_str("lang", "language").lower()[:2]
     if lang not in LABELS:
@@ -1543,6 +1598,10 @@ def build_options(doc: Document, args: argparse.Namespace, source: Path) -> Opti
         if args.logo
         else find_logo(doc.meta_str("logo"), source.resolve().parent)
     )
+    logo_docx = None
+    if kit and not logo and kit.logo:
+        logo = find_logo(str(kit.logo), Path.cwd())
+        logo_docx = kit.logo_docx
     return Options(
         layout,
         check_type,
@@ -1553,6 +1612,9 @@ def build_options(doc: Document, args: argparse.Namespace, source: Path) -> Opti
         font_dir,
         source.parent,
         logo,
+        kit,
+        logo_docx,
+        accent.lower(),
     )
 
 
@@ -1581,6 +1643,7 @@ def export(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
         "source": str(source),
         "layout": opts.layout,
         "language": opts.lang,
+        "brand_kit": opts.kit.id if opts.kit else None,
         "outputs": [],
     }
     report = check_writing.check_text(text, opts.check_type, str(source))
@@ -1676,7 +1739,10 @@ def main(argv: list[str] | None = None) -> int:
         choices=LAYOUT_TYPES,
         help="layout; default from frontmatter doc_type/type",
     )
-    parser.add_argument("--brand", help="brand line on the cover and footer")
+    parser.add_argument(
+        "--brand",
+        help="brand kit (see brand_kit.py), or a plain brand line for the cover and footer",
+    )
     parser.add_argument(
         "--logo", help="PNG, JPEG or SVG logo for the cover and the page header"
     )
@@ -1712,6 +1778,8 @@ def main(argv: list[str] | None = None) -> int:
     if result.get("blocked"):
         print("\nยังไม่ส่งออก: แก้จุด [ต้องแก้] ก่อน หรือใส่ --force ถ้าตั้งใจส่งทั้งที่ยังมีจุดนี้")
         return code
+    if result["brand_kit"]:
+        print(f"\nชุดแบรนด์: {result['brand_kit']}")
     outputs = result["outputs"]
     assert isinstance(outputs, list)
     for item in outputs:
