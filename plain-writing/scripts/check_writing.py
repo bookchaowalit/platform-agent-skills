@@ -1088,10 +1088,13 @@ def _own_words(fence: re.Match[str]) -> str:
     return fence.group(3) if ours else ""
 
 
+IN_CODE = re.compile(r"(?<!`)(`+)(?!`)([^\n]+?)(?<!`)\1(?!`)")
+
+
 def _field_in_code(span: re.Match[str]) -> str:
     """`[x]` is a field somebody forgot, `a[x]` is code."""
     field = re.fullmatch(r"\s*\[[^\]\"'{}]+\]\s*", span.group(2))
-    address = re.search(r"://|@", span.group(2))
+    address = re.search(r"://|@|[-#]\[", span.group(2))  # or a number like PO-[number]
     return span.group(2) if field or address else ""
 
 
@@ -1127,14 +1130,17 @@ def check_empty_sections(text: str, findings: list[Finding], doc_type: str) -> N
         elif heads and re.sub(r"[-*_|\s]|<br\s*/?>", "", line):  # a rule is not content
             heads[-1] = (*heads[-1][:2], True)
     for i, (level, words, filled) in enumerate(heads):
-        below = []
-        for head in heads[i + 1 :]:
-            if head[0] <= level:
-                break
-            below.append(_groups(head[1], doc_type))
+        end = i + 1
+        while end < len(heads) and heads[end][0] > level:
+            end += 1
+        below = [_groups(head[1], doc_type) for head in heads[i + 1 : end]]
+        apart = [_groups(head[1], doc_type) for head in heads[:i] + heads[end:]]
+        elsewhere: set[str] = set().union(*apart)
         # A heading below fills this one, unless it is another section the type needs.
         mine = _groups(words, doc_type)
-        if not filled and all(mine and other and not mine & other for other in below):
+        if not filled and all(
+            mine and other - elsewhere and not mine & other for other in below
+        ):
             findings.append(
                 Finding(
                     "empty-section",
@@ -1162,7 +1168,7 @@ def check_fields(text: str, findings: list[Finding], doc_type: str) -> None:
         top = re.sub(r"(?m)^\s*#.*$", "", head.group(0))
         top = re.sub(r"(?m)^([\w-]+\s*:\s*)\[(.*)\]\s*$", r"\1\2", top)
         text = text[head.end() :]
-    text = top + re.sub(r"(`+)([^\n]+?)\1", _field_in_code, text)
+    text = top + re.sub(IN_CODE, _field_in_code, text)
     left = FIELD.findall(ESCAPED.sub("", text))
     if left:
         findings.append(

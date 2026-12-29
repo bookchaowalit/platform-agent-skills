@@ -48,7 +48,7 @@ QUANTITY = re.compile(
 )
 # Words for an answer that is not there yet.
 NOBODY = re.compile(
-    r"(?i)\W*(?:n\W?a|none|no|yes|no ?one|nobody|unknown|(?:pending|a?waiting|not|to be)\b.*|tb[acd]|ไม่มี.*|ยังไม่.*|รอ(?:\s|ลูกค้า|ทนาย|ตรวจ|ตอบ|คำตอบ|อนุมัติ|ยืนยัน|ผล).*|รอ)\W*"
+    r"(?i)\W*(?:n\W?a|none|no|yes|no ?one|nobody|unknown|anonymous|some ?(?:one|body)|(?:pending|a?waiting|not|to be)\b.*|tb[acd]|ไม่.*|ยังไม่.*|รอ(?:\s|ลูกค้า|ทนาย|ตรวจ|ตอบ|คำตอบ|อนุมัติ|ยืนยัน|ผล).*|รอ)\W*"
 )
 # Nothing else: a tax invoice or a receipt has its own legal form.
 INVOICE_TITLES = ("invoice", "ใบแจ้งหนี้", "ใบแจ้งหนี้ / invoice", "invoice / ใบแจ้งหนี้")

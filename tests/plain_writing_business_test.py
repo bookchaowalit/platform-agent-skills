@@ -273,6 +273,7 @@ class Invoice(unittest.TestCase):
         _, _, shown, _ = run(invoice("Type `` to start | 1 | 100"))
         self.assertEqual(shown.count("Type `` to start"), 2)
         self.assertEqual(run(invoice("Fix `orders[id]` | 1 | 100"))[0], 0)
+        self.assertEqual(run(invoice("Replace `a``<small>` | 1 | 100"))[0], 0)
         _, _, shown, _ = run(invoice("Update `a``b | c` | 1 | 100"))
         self.assertEqual(shown.count("a``b | c"), 2)
         for code in ("`build | deploy`", "``build | deploy``"):
@@ -369,6 +370,7 @@ class Gates(unittest.TestCase):
             lines(by=""),
             lines(by="-"),
             lines(by="N/A"),
+            lines(by="ไม่ทราบ"),
             lines(by="Pending client approval"),
             lines(by="Awaiting reply"),
             lines(by="รอลูกค้าตอบ"),
@@ -576,6 +578,7 @@ class Templates(unittest.TestCase):
         self.assertEqual(run(text + array)[0], 0)
         nested = "\n````markdown\n```sh\n# Run it\n```\n````\n"
         self.assertEqual(run(text + nested)[0], 0)
+        self.assertEqual(run(text + "\nQuote `PO-[number]`.\n")[0], 1)
         self.assertEqual(run(text + "\nSee `sftp://[client]/in`.\n")[0], 1)
         link = "\n[List](https://example.com/main/TODO.md) and `a@example.com`.\n"
         self.assertEqual(run(text + link)[0], 0)
@@ -600,6 +603,7 @@ class Templates(unittest.TestCase):
         self.assertEqual(run(nested)[0], 1)
         parts = text.replace("Packing now", "### Results by month\n\nPacking now")
         self.assertEqual(run(parts)[0], 0)
+        self.assertEqual(run(parts.replace("Results by month", "Measured time"))[0], 0)
         moved = empty.replace("## Where the numbers", "  ## Where the numbers")
         self.assertEqual(run(moved)[0], 1)
         self.assertEqual(run(empty + "```text\n```\n")[0], 1)
