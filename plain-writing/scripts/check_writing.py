@@ -23,6 +23,7 @@ import sys
 import zipfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from urllib.parse import unquote
 from xml.etree import ElementTree
 
 SEVERITY_WEIGHT = {"high": 10, "medium": 4, "low": 1}
@@ -486,6 +487,9 @@ def read_docx(path: Path) -> str:
     ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
     with zipfile.ZipFile(path) as archive:
         root = ElementTree.fromstring(archive.read("word/document.xml"))
+        links = "word/_rels/document.xml.rels"
+        kept = archive.read(links) if links in archive.namelist() else b"<none/>"
+    targets = [unquote(node.get("Target", "")) for node in ElementTree.fromstring(kept)]
     out: list[str] = []
     empty_tables = {  # nothing under the column names
         para
@@ -536,6 +540,8 @@ def read_docx(path: Path) -> str:
         elif para.find("w:pPr/w:numPr", ns) is not None:
             text = f"- {text}"
         out.append(text)
+    # An address nobody sees on the page may still have a [field] in it.
+    out += [target for target in targets if "[" in target]
     return "\n".join(out)
 
 

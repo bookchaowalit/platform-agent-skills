@@ -261,6 +261,11 @@ class Invoice(unittest.TestCase):
         _, _, shown, _ = run(invoice("T-shirt \\<small\\> | 1 | 100"))
         self.assertIn("T-shirt &lt;small&gt;", shown)
 
+    def test_a_bar_inside_code_does_not_split_a_line(self) -> None:
+        for code in ("`build | deploy`", "``build | deploy``"):
+            _, _, shown, _ = run(invoice(f"Configure {code} | 1 | 100"))
+            self.assertEqual(shown.count("Configure build | deploy"), 2)
+
     def test_an_address_in_a_line_is_kept(self) -> None:
         _, _, shown, _ = run(invoice("Mailbox <billing@example.com> | 1 | 100"))
         self.assertEqual(shown.count("Mailbox billing@example.com"), 2)
@@ -616,6 +621,14 @@ class Templates(unittest.TestCase):
         page, word = shown.split("\nWORD\n")
         self.assertEqual((code, page.count('class="sig"')), (0, 2))
         self.assertNotIn("......", word)
+
+    def test_a_field_in_the_address_of_a_word_link_is_found(self) -> None:
+        for end, verdict in (("[report-id]", "revise"), ("7?filter[a]=b", "ready")):
+            text = CASE.format(approved="") + f"\n[Log](https://example.com/{end})\n"
+            _, _, shown, _ = run(text, "--force")
+            word = shown.split("\nWORD\n")[1]
+            report = check_writing.check_text(word, "case-study")
+            self.assertEqual(report.verdict, verdict)
 
     def test_one_heading_is_one_section_of_a_case_study(self) -> None:
         text = CASE.format(approved="").replace(

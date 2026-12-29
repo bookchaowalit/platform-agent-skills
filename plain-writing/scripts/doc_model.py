@@ -480,7 +480,7 @@ def split_row(line: str) -> list[str]:
         s = s[:-1]
     cells: list[str] = []
     buf: list[str] = []
-    in_code = False
+    fence = ""  # the backticks that opened a code span
     i = 0
     while i < len(s):
         ch = s[i]
@@ -489,8 +489,12 @@ def split_row(line: str) -> list[str]:
             i += 2
             continue
         if ch == "`":
-            in_code = not in_code
-        if ch == "|" and not in_code:
+            ticks = s[i : len(s) - len(s[i:].lstrip("`"))]
+            fence = "" if fence == ticks else fence or ticks
+            buf.append(ticks)
+            i += len(ticks)
+            continue
+        if ch == "|" and not fence:
             cells.append("".join(buf).strip())
             buf = []
         else:
