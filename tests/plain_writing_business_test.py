@@ -160,6 +160,7 @@ class Sums(unittest.TestCase):
             "3 งวด",
             "3 (sets)",
             "3 xylophones",
+            "3 half-days",
         ):
             with self.subTest(quantity=quantity):
                 self.assertEqual(bill(f"Work | {quantity} | 10").due, Decimal("30.00"))
@@ -536,7 +537,7 @@ class Templates(unittest.TestCase):
         table = empty + "| Number | From |\n|---|---|\n"
         self.assertEqual(run(table)[0], 1)
         self.assertEqual(run(table + "| 12 | Packing log |\n")[0], 0)
-        for title in ("Source: packing logs", "**Source**"):
+        for title in ("Source: packing logs", "**Source**", "แหล่งข้อมูล"):
             named = text.replace("Where the numbers come from", title)
             self.assertEqual(run(named)[0], 0)
         for title in ("Open-source tools", "Resources", "Source code"):
