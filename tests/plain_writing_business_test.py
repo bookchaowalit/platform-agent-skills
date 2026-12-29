@@ -677,6 +677,9 @@ class Templates(unittest.TestCase):
         page, word = shown.split("\nWORD\n")
         self.assertEqual((code, page.count('class="sig"')), (0, 2))
         self.assertNotIn("......", word)
+        text = text.replace("[Client, Us]", '["[Client name]", Us]')
+        word = run(text, "--force")[2].split("\nWORD\n")[1]
+        self.assertEqual(check_writing.check_text(word, "case-study").verdict, "revise")
 
     def test_a_field_in_the_address_of_a_word_link_is_found(self) -> None:
         for end, verdict in (

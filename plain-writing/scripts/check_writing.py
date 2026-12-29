@@ -490,6 +490,7 @@ def read_docx(path: Path) -> str:
         kept = archive.read(links) if links in archive.namelist() else b"<none/>"
     targets = [node.get("Target", "") for node in ElementTree.fromstring(kept)]
     out: list[str] = []
+    boxes: list[str] = []
     empty_tables = {  # nothing under the column names
         para
         for table in root.iter(f"{{{ns['w']}}}tbl")
@@ -509,8 +510,8 @@ def read_docx(path: Path) -> str:
         for para in table.iter(f"{{{ns['w']}}}p")
     }
     for para in root.iter(f"{{{ns['w']}}}p"):
-        if para in signed or para in empty_tables:
-            continue  # boxes to sign in and bare column names say nothing
+        if para in empty_tables:
+            continue  # bare column names say nothing
         text = ""
         for run in para.iter(f"{{{ns['w']}}}r"):
             texts = [node.text or "" for node in run.iter(f"{{{ns['w']}}}t")]
@@ -536,10 +537,11 @@ def read_docx(path: Path) -> str:
             text = f"{'#' * (int(level.group(2)) + 1)} {text}"
         elif para.find("w:pPr/w:numPr", ns) is not None:
             text = f"- {text}"
-        out.append(text)
-    # An address nobody sees on the page may still have a [field] in it. It stands first,
-    # so it is not the words of a section.
-    return "\n".join([*(target for target in targets if "[" in target), *out])
+        (boxes if para in signed else out).append(text)
+    # An address nobody sees and a box to sign in may still have a [field] in them. They
+    # stand first, so they are not the words of a section.
+    aside = [line for line in targets + boxes if FIELD.search(ESCAPED.sub("", line))]
+    return "\n".join([*aside, *out])
 
 
 def read_input(source: str) -> str:
