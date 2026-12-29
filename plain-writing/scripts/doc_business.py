@@ -25,10 +25,10 @@ WHOLE = "BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX UYI VND VUV XAF XOF XPF"
 DECIMALS = dict.fromkeys(re.findall(r"\w+", WHOLE), 0)
 DECIMALS |= dict.fromkeys(("BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"), 3)
 NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
-# A number, a space, a unit. "1 000", "1/2", "10-12", "2 x 3", "1e3" and "3k" are
-# not one plain number; Thai needs no space ("3งวด").
+# A number and its unit. "1 000", "1/2", "10-12", "2 x 3", "1e3" and "3k" are not
+# one plain number.
 QUANTITY = re.compile(
-    r"([\d,.]+)(?:[\u0e00-\u0e7f(].*|\s+(?![xX*\u00d7]\s*\d)[^\W\d_].*|\s+\(.*)?"
+    r"([\d,.]+)(?:(?![kKmM]\b|[eE]\d|\s*[xX*\u00d7]\s*\d)\s*[^\W\d_].*|\s*\(.*)?"
 )
 # [x] is a ticked box and [1] a numbered source.
 LEFTOVER = re.compile(r"\[(?!(?:[ xX]|\d{1,3})\])[^\]\n]+\](?!\()")
@@ -485,7 +485,7 @@ def validate(
     if layout == "contract":
         if len(doc.meta_list("signoff")) < 2:
             raise ValueError("contract needs signoff with both sides")
-        if not isinstance(blocks[-1], Paragraph):
+        if not blocks or not isinstance(blocks[-1], Paragraph):
             raise ValueError(
                 "end the contract with a sentence, so the signatures stay with its words"
             )

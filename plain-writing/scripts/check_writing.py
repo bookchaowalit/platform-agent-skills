@@ -433,11 +433,13 @@ SHAPES: dict[str, dict[str, list[str]]] = {
         "payment": [
             "payment",
             "how to pay",
-            "bank",
-            "transfer",
+            "bank transfer",
+            "bank details",
+            "bank account",
             "ชำระ",
-            "โอน",
-            "ธนาคาร",
+            "โอนเงิน",
+            "การโอน",
+            "บัญชีธนาคาร",
         ]
     },
     "contract": {
@@ -922,7 +924,11 @@ def check_shape(lines: list[Line], findings: list[Finding], doc_type: str) -> No
         return
     found: dict[str, int] = {}
     for position, line in enumerate(headings):
-        if line.level == 1 and doc_type in ("invoice", "contract", "case-study"):
+        if (
+            position == 0
+            and line.level == 1
+            and doc_type in ("invoice", "contract", "case-study")
+        ):
             continue  # the title names the document, it is not one of its sections
         title = line.text.lower()
         for group, keys in shape.items():

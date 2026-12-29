@@ -131,6 +131,9 @@ class Sums(unittest.TestCase):
             "3",
             "3 A4 pages",
             "3งวด",
+            "3kg",
+            "3g",
+            "3 m",
             "3 งวด",
             "3 (sets)",
             "3 xylophones",
@@ -232,6 +235,8 @@ class Invoice(unittest.TestCase):
         self.assertEqual(run(text)[0], 0)
         self.assertEqual(run(text.replace("## How to pay", "## Bank transfer"))[0], 0)
         self.assertEqual(run(text.replace("## How to pay", "## Thank you"))[0], 1)
+        self.assertEqual(run(text.replace("## How to pay", "## Bank fees"))[0], 1)
+        self.assertEqual(run(text.replace("## How to pay", "# How to pay"))[0], 0)
 
     def test_a_field_left_in_any_place_blocks_it(self) -> None:
         for old, new in (
@@ -286,6 +291,8 @@ class Gates(unittest.TestCase):
         code, _, shown, _ = run(text.replace('legal_reviewed: ""', done))
         self.assertEqual(code, 0)
         self.assertNotIn("Draft for review", shown)
+        code, _, _, err = run(text.split("# Service Agreement")[0])
+        self.assertEqual((code, "signatures" in err), (2, True))
         code, _, _, err = run(text + "\n- one more thing\n")
         self.assertEqual(code, 2)
         self.assertIn("signatures", err)
