@@ -380,6 +380,8 @@ class Gates(unittest.TestCase):
             lines(by="-"),
             lines(by="N/A"),
             lines(how="No approval yet"),
+            lines(how="Email sent, awaiting reply"),
+            lines(by="Ms A, awaiting reply"),
             lines(by="ไม่ทราบ"),
             lines(by="Pending client approval"),
             lines(by="Awaiting reply"),
@@ -595,6 +597,8 @@ class Templates(unittest.TestCase):
         self.assertEqual(run(text + bad)[0], 1)
         host = "\n[Log](https://[2001:db8::1]/log)\n"
         self.assertEqual(run(text + host)[0], 0)
+        inline = "\n```code``` starts it.\n\nAsk [contact].\n\n```\nls\n```\n"
+        self.assertEqual(run(text + inline)[0], 1)
         self.assertEqual(run(text + "\nQuote `PO [number]`.\n")[0], 1)
         self.assertEqual(run(text + "\nRun `deploy [options]`.\n")[0], 0)
         self.assertEqual(run(text + "\nQuote `PO-[number]`.\n")[0], 1)
@@ -642,6 +646,8 @@ class Templates(unittest.TestCase):
         moved = empty.replace("## Where the numbers", "  ## Where the numbers")
         self.assertEqual(run(moved)[0], 1)
         self.assertEqual(run(empty + "```text\n```\n")[0], 1)
+        xml = empty + '```xml\n<measurement before="3h" after="1h"/>\n```\n'
+        self.assertEqual(run(xml)[0], 0)
         example = (
             text.split("## Where the numbers")[0] + "````markdown\n```sh\nls\n```\n"
         )

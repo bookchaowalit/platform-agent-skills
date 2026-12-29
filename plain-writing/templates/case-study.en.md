@@ -9,7 +9,7 @@ client: "[The name the client allows, or a general one such as a Thai online sho
 industry: "[Kind of business]"
 service: "[Service]"
 period: "[Start to end]"
-# The day the client agreed, who and how. Not printed. Left empty, the file says do not publish.
+# The day the client agreed, who, and how (one word: email, line, letter, signed, meeting). Not printed. Left empty, the file says do not publish.
 client_approved_on: ""
 client_approved_by: ""
 client_approved_how: ""

@@ -510,8 +510,6 @@ def read_docx(path: Path) -> str:
         for para in table.iter(f"{{{ns['w']}}}p")
     }
     for para in root.iter(f"{{{ns['w']}}}p"):
-        if para in empty_tables:
-            continue  # bare column names say nothing
         text = ""
         for run in para.iter(f"{{{ns['w']}}}r"):
             texts = [node.text or "" for node in run.iter(f"{{{ns['w']}}}t")]
@@ -537,8 +535,8 @@ def read_docx(path: Path) -> str:
             text = f"{'#' * (int(level.group(2)) + 1)} {text}"
         elif para.find("w:pPr/w:numPr", ns) is not None:
             text = f"- {text}"
-        (boxes if para in signed else out).append(text)
-    # An address nobody sees and a box to sign in may still have a [field] in them. They
+        (boxes if para in signed | empty_tables else out).append(text)
+    # An address nobody sees, a box to sign in and bare column names may still have a [field] in them. They
     # stand first, so they are not the words of a section.
     aside = [line for line in targets + boxes if FIELD.search(ESCAPED.sub("", line))]
     return "\n".join([*aside, *out])
@@ -1159,7 +1157,7 @@ def check_empty_sections(text: str, findings: list[Finding], doc_type: str) -> N
             rows = False
         elif not fence and re.match(r"\s*\|", line) and not rows:
             rows = bool(re.fullmatch(r"[\s|:-]+", line))  # column names say nothing yet
-        elif heads and re.sub(TAG_OR_RULE, "", line):  # a rule is not content
+        elif heads and (line if fence else re.sub(TAG_OR_RULE, "", line)).strip():
             heads[-1] = (*heads[-1][:2], True)
     for i, (level, words, filled) in enumerate(heads):
         end = i + 1
@@ -1199,7 +1197,7 @@ def check_fields(text: str, findings: list[Finding], doc_type: str) -> None:
     text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
     # Code and diagrams use brackets of their own; cards, charts and bills do not.
     text = re.sub(
-        r"(?ms)^\s*(```+|~~~+)(\w*)[^\n]*\n(.*?)^\s*\1[`~]*\s*$", _own_words, text
+        r"(?ms)^\s*(```+|~~~+)(\w*)[^\n`]*\n(.*?)^\s*\1[`~]*\s*$", _own_words, text
     )
     # In a web address, filter[status]= is the name of a setting; its value is not.
     text = re.sub(r"(?<=[?&])[\w-]+(?:\[[^\]\s]*\])+(?==)", "", text)

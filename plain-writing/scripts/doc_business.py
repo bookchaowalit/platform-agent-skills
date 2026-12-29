@@ -47,6 +47,28 @@ THAI_COUNTS = "ครึ่ง|โหล|(?<!ส)ร้อย|พัน(?!ธ)|�
 QUANTITY = re.compile(
     rf"([\d,.]+)(?:(?!\s*[kKMB](?![\w/])|m(?![\w/])|(?i:[\s(]*(?:{COUNTS})|.*(?:{THAI_COUNTS})))\s*(?:[^\W\d_]|\()[^\s\d]*)?"
 )
+# The ways a client can say yes. A list, so that "email sent, no reply" is not one of them.
+WAYS = {
+    "email",
+    "line",
+    "chat",
+    "message",
+    "letter",
+    "signed",
+    "phone",
+    "meeting",
+    "contract",
+    "อีเมล",
+    "ไลน์",
+    "แชท",
+    "ข้อความ",
+    "จดหมาย",
+    "หนังสือ",
+    "ลงนาม",
+    "โทรศัพท์",
+    "ประชุม",
+    "สัญญา",
+}
 # Words for an answer that is not there yet.
 NOBODY = re.compile(
     r"(?i)\W*(?:n\W?a|(?:none|no)\b.*|yes|nobody|unknown|anonymous|some ?(?:one|body)|(?:pending|a?waiting|not|to be)\b.*|tb[acd]|ไม่.*|ยังไม่.*|รอ(?:\s|ลูกค้า|ทนาย|ตรวจ|ตอบ|คำตอบ|อนุมัติ|ยืนยัน|ผล).*|รอ)\W*"
@@ -388,10 +410,16 @@ def show_date(value: str, lang: str) -> str:
 
 def approved(doc: Document, layout: str) -> bool:
     """Every gate key is filled in and the day is not in the future."""
-    day, *rest = (doc.meta_str(key) for key in GATES[layout])
+    day, who, *how = (doc.meta_str(key).strip() for key in GATES[layout])
     on = _date(day)
-    return bool(on and on <= dt.date.today()) and all(
-        re.search(r"[^\W\d_]", value) and not NOBODY.fullmatch(value) for value in rest
+    named = re.search(r"[^\W\d_]", who) and not NOBODY.fullmatch(who)
+    waits = re.search(r"(?i)\b(?:pending|a?waiting|not|unknown|reply)\b", who)
+    return bool(
+        on
+        and on <= dt.date.today()
+        and named
+        and not waits
+        and all(way.lower() in WAYS for way in how)
     )
 
 

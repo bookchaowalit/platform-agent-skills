@@ -106,7 +106,7 @@ Quote a field in the settings: `doc_id: "[number]"`.
 | `payment` | Invoice, required: a list with the bank, account name and number. Printed under the bill as How to pay |
 | `vat_registered: yes` | Allows `vat` in the bill. Only for a seller who is registered |
 | `legal_reviewed_on: 2027-01-04`, `legal_reviewed_by: A. Lawyer` | Contract: the day it was read and by whom. Without both the file says draft |
-| `client_approved_on: 2027-01-04`, `client_approved_by: Ms A`, `client_approved_how: email` | Case study: the day, who allowed it and how. Without all three the file says do not publish. None of these is printed |
+| `client_approved_on: 2027-01-04`, `client_approved_by: Ms A`, `client_approved_how: email` | Case study: the day, who allowed it and how, one word: email, line, chat, message, letter, signed, phone, meeting or contract (or the same in Thai). Without all three the file says do not publish. None of these is printed |
 | `industry`, `service`, `period` | Case study details |
 
 ````markdown
