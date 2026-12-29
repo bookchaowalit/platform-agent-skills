@@ -8,6 +8,7 @@ import re
 import sys
 import tempfile
 import unittest
+import zipfile
 from contextlib import redirect_stderr, redirect_stdout
 from decimal import Decimal
 from pathlib import Path
@@ -215,6 +216,10 @@ class Invoice(unittest.TestCase):
             self.assertIn(text, word)
         self.assertIn("Site &amp; shop", page)
 
+    def test_an_address_in_a_line_is_kept(self) -> None:
+        _, _, shown, _ = run(invoice("Mailbox <billing@example.com> | 1 | 100"))
+        self.assertEqual(shown.count("Mailbox billing@example.com"), 2)
+
     def test_thai_shows_the_buddhist_year_and_words(self) -> None:
         code, _, shown, err = run(invoice().replace("lang: en", "lang: th"))
         self.assertEqual((code, err), (0, ""))
@@ -272,6 +277,19 @@ class Invoice(unittest.TestCase):
 
 
 class Gates(unittest.TestCase):
+    def test_all_signatures_stay_on_one_page_in_word(self) -> None:
+        text = invoice(extra="signoff: [A, B, C, D]\n")
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "doc.md"
+            source.write_text(text, encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                export_doc.main([str(source), "--to", "docx"])
+            with zipfile.ZipFile(source.with_suffix(".docx")) as archive:
+                page = archive.read("word/document.xml").decode("utf-8")
+        first, second = page.split("<w:tr>")[-2:]
+        self.assertIn("keepNext", first)
+        self.assertNotIn("keepNext", second)
+
     def test_case_study_is_a_draft_until_the_client_agrees(self) -> None:
         for value in (
             "",
@@ -405,8 +423,9 @@ class Templates(unittest.TestCase):
         empty = text.split("The shop's own packing log")[0]
         self.assertEqual(run(empty)[0], 1)
         self.assertEqual(run(empty + "---\n")[0], 1)
-        tools = text.replace("Where the numbers come from", "Open-source tools")
-        self.assertEqual(run(tools)[0], 1)
+        for title in ("Open-source tools", "Resources"):
+            other = text.replace("Where the numbers come from", title)
+            self.assertEqual(run(other)[0], 1)
         self.assertEqual(run(empty + "```kpi\n1 | log\n```\n")[0], 0)
 
     def test_word_file_keeps_real_brackets_apart_from_fields(self) -> None:

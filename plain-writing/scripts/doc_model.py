@@ -233,7 +233,7 @@ INLINE = re.compile(
     r"(?P<code>`+)(?P<codetext>.+?)(?P=code)"
     r"|!\[(?P<imgalt>[^\]]*)\]\([^)]*\)"
     r"|\[(?P<ltext>[^\]]+)\]\((?P<lurl><[^>]*>|[^)\s]+)(?:\s+\"[^\"]*\")?\)"
-    r"|<(?P<auto>(?:https?://|mailto:)[^>\s]+)>"
+    r"|<(?P<auto>(?:https?://|mailto:)[^>\s]+|[^@<>\s]+@[^@<>\s]+)>"
     r"|(?P<b>\*\*|__)(?P<btext>\S(?:.*?\S)?)(?P=b)"
     r"|\*(?P<itext>[^*\s](?:[^*]*?[^*\s])?)\*"
     r"|(?<![A-Za-z0-9_])_(?P<utext>[^_\s](?:[^_]*?[^_\s])?)_(?![A-Za-z0-9_])"
@@ -276,7 +276,9 @@ def parse_inline(
             url = m.group("lurl").strip("<>")
             spans.extend(parse_inline(m.group("ltext"), bold, italic, url))
         elif m.group("auto") is not None:
-            add(m.group("auto"), link=m.group("auto"))
+            auto = m.group("auto")
+            bare = ":" not in auto  # an address like name@example.com
+            add(auto, link=f"mailto:{auto}" if bare else auto)
         elif m.group("btext") is not None:
             spans.extend(parse_inline(m.group("btext"), True, italic, link))
         elif m.group("itext") is not None or m.group("utext") is not None:

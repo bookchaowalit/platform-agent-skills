@@ -196,7 +196,7 @@ to four levels, pipe tables with alignment, block quotes, fenced code, images
 on their own line (PNG or JPEG for DOCX; any browser format for PDF), `---`
 rules and page breaks (`<!-- pagebreak -->`). HTML comments are dropped.
 
-Not supported: footnotes, raw HTML blocks, merged table cells, images inside
+Not supported: footnotes, reference links (`[words][name]`; write `[words](address)`), raw HTML blocks, merged table cells, images inside
 a sentence (only their alt text is kept). Mermaid diagrams are drawn in the
 PDF (needs internet for the diagram library); the DOCX shows a note pointing
 to the PDF.

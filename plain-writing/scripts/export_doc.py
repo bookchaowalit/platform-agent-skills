@@ -1216,6 +1216,9 @@ class DocxWriter:
                         )
                     )
                 cells += f'<w:tc><w:tcPr><w:tcW w:w="{half}" w:type="dxa"/></w:tcPr>{content or self.para("", "TableText")}</w:tc>'
+            if i + 2 < len(roles):  # all signatures on one page
+                name = '<w:pStyle w:val="TableText"/>'
+                cells = cells.replace(name, name + "<w:keepNext/>")
             rows += f"<w:tr><w:trPr><w:cantSplit/></w:trPr>{cells}</w:tr>"
         nil = "".join(
             f'<w:{s} w:val="nil"/>'
