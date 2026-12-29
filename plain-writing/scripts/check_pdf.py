@@ -92,7 +92,7 @@ addEventListener('load', async () => {
     if (!/\\.svg$|^data:image\\/svg/i.test(img.src) && dpi < 110) add('image-blurry', 'medium', (img.alt || img.src.split('/').pop()) + ' (' + Math.round(dpi) + ' dpi)');
   }
   for (const p of document.querySelectorAll('p.missing')) add('image-missing', 'high', p.innerText);
-  for (const a of document.querySelectorAll('a[href^="#"]')) {
+  for (const a of document.querySelectorAll('a[href^="#"]:not([href="#"])')) {
     let id = a.getAttribute('href').slice(1);
     try { id = decodeURIComponent(id); } catch (_) {}
     if (!document.getElementById(id)) add('dead-jump', 'high', a.innerText);
@@ -215,8 +215,72 @@ def page_content(page: bytes, objects: dict[int, bytes]) -> bytes:
     ref = re.search(rb"/Contents\s*(\[[^\]]*\]|\d+\s+\d+\s+R)", page)
     if not ref:
         return b""
-    numbers = re.findall(rb"(\d+)\s+\d+\s+R", ref.group(1))
+    listed = ref.group(1)
+    target = re.match(rb"\d+", listed)
+    if target and (held := objects.get(int(target.group()), b"")).strip()[:1] == b"[":
+        listed = held  # the list of streams is an object of its own
+    numbers = re.findall(rb"(\d+)\s+\d+\s+R", listed)
     return b"\n".join(_inflate(objects.get(int(n), b"")) for n in numbers)
+
+
+def pages_in_order(objects: dict[int, bytes]) -> list[bytes]:
+    """Follow the page tree; fall back to file order when it cannot be read."""
+    is_page = re.compile(rb"/Type\s*/Page(?![A-Za-z])")
+    root = next(
+        (
+            int(m.group(1))
+            for b in objects.values()
+            if re.search(rb"/Type\s*/Catalog\b", b)
+            and (m := re.search(rb"/Pages\s+(\d+)\s+\d+\s+R", b))
+        ),
+        0,
+    )
+    found: list[int] = []
+    seen: set[int] = set()
+    todo = [root]
+    while todo:
+        number = todo.pop()
+        body = objects.get(number, b"")
+        if number in seen:
+            continue
+        seen.add(number)
+        if is_page.search(body):
+            found.append(number)
+        elif kids := re.search(rb"/Kids\s*\[([^\]]*)\]", body):
+            refs = re.findall(rb"(\d+)\s+\d+\s+R", kids.group(1))
+            todo.extend(int(n) for n in reversed(refs))
+    every = [n for n, b in objects.items() if is_page.search(b)]
+    return [objects[n] for n in (found or every)]
+
+
+def web_links(objects: dict[int, bytes]) -> list[str]:
+    urls = []
+    for body in objects.values():
+        for text, digits in re.findall(
+            rb"/URI\s*(?:\(((?:\\.|[^\\()])*)\)|<([0-9A-Fa-f\s]+)>)", body
+        ):
+            raw = re.sub(rb"\\([()\\])", rb"\1", text)
+            if digits:
+                even = re.sub(rb"\s", b"", digits)
+                raw = bytes.fromhex((even + b"0" * (len(even) % 2)).decode("ascii"))
+            urls.append(raw.decode("latin-1"))
+    return sorted({u for u in urls if u.lower().startswith(("http://", "https://"))})
+
+
+def loose_fonts(objects: dict[int, bytes]) -> set[str]:
+    """Fonts the file only names, so another machine may show a different one."""
+    loose = set()
+    for body in objects.values():
+        described = re.search(rb"/Type\s*/FontDescriptor", body)
+        simple = re.search(rb"/Type\s*/Font\b", body) and re.search(
+            rb"/Subtype\s*/(Type1|TrueType|MMType1)\b", body
+        )
+        if (described and b"/FontFile" not in body) or (
+            simple and b"/FontDescriptor" not in body
+        ):
+            name = re.search(rb"/(?:FontName|BaseFont)\s*/([^\s/<>\[\]]+)", body)
+            loose.add(name.group(1).decode("latin-1") if name else "?")
+    return loose
 
 
 def _glyphs(content: bytes) -> int:
@@ -232,7 +296,7 @@ def _glyphs(content: bytes) -> int:
 
 def look_at_file(data: bytes) -> LayoutReport:
     objects = read_objects(data)
-    pages = [b for b in objects.values() if re.search(rb"/Type\s*/Page(?![A-Za-z])", b)]
+    pages = pages_in_order(objects)
     if not pages:
         raise PdfReadError("no pages found")
     report = LayoutReport(pages=len(pages))
@@ -251,6 +315,10 @@ def look_at_file(data: bytes) -> LayoutReport:
         others = set().union(*pictures[: number - 1], *pictures[number:])
         if re.search(rb"/\S+\s+Do\b|/Figure\b", body) or pictures[number - 1] - others:
             continue
+        if not tagged and re.search(
+            rb"(?:^|\s)(?:f\*?|F|S|s|B\*?|b\*?|sh)(?=\s|$)", body
+        ):
+            continue  # a drawing without words
         glyphs = _glyphs(body)
         if not glyphs:
             add(Finding("blank-page", "high", "หน้าว่าง ไม่มีเนื้อหา", f"หน้า {number}"))
@@ -263,40 +331,60 @@ def look_at_file(data: bytes) -> LayoutReport:
                     f"หน้า {number}",
                 )
             )
-    for body in objects.values():
-        if re.search(rb"/Type\s*/FontDescriptor", body) and b"/FontFile" not in body:
-            font = re.search(rb"/FontName\s*/([^\s/<>\[\]]+)", body)
-            name = font.group(1).decode("latin-1") if font else "?"
+    for number, content in enumerate(contents, 1):
+        # glyph 0 is the empty box a font draws for a letter it does not have
+        shown = re.findall(rb"<((?:[0-9A-Fa-f]{4})+)>", content)
+        if any(b"0000" in {h[i : i + 4] for i in range(0, len(h), 4)} for h in shown):
             add(
                 Finding(
-                    "font-not-embedded",
+                    "missing-letter",
                     "high",
-                    "ไม่ได้ฝังฟอนต์ เครื่องอื่นอาจเห็นเป็นฟอนต์อื่น",
-                    name,
+                    "มีตัวอักษรที่ฟอนต์แสดงไม่ได้ (เป็นกล่องว่าง) ลง Sarabun หรือใช้ --font-dir",
+                    f"หน้า {number}",
                 )
             )
+    for name in sorted(loose_fonts(objects)):
+        add(
+            Finding(
+                "font-not-embedded",
+                "high",
+                "ไม่ได้ฝังฟอนต์ เครื่องอื่นอาจเห็นเป็นฟอนต์อื่น",
+                name,
+            )
+        )
     size = len(data) / 1024 / 1024
     if size > MAX_MB:
         add(Finding("big-file", "medium", "ไฟล์ใหญ่ อาจแนบอีเมลไม่ได้", f"{size:.1f} MB"))
-    if not any(
-        re.search(rb"/Title\s*[(<]", b) and b"/Producer" in b for b in objects.values()
-    ):
+    info = re.search(rb"/Info\s+(\d+)\s+\d+\s+R", data)
+    about = objects.get(int(info.group(1)), b"") if info else b""
+    if not re.search(rb"/Title\s*(?:\([^)]|<[0-9A-Fa-f])", about):
         add(Finding("no-title", "medium", "ไฟล์ไม่มีชื่อเรื่องในข้อมูลไฟล์"))
-    urls = [
-        re.sub(rb"\\([()\\])", rb"\1", u).decode("latin-1")
-        for b in objects.values()
-        for u in re.findall(rb"/URI\s*\(((?:\\.|[^\\()])*)\)", b)
-    ]
-    report.links = sorted({u for u in urls if u.startswith(("http://", "https://"))})
+    report.links = web_links(objects)
     return report
+
+
+def web_opener() -> urllib.request.OpenerDirector:
+    """Opens web addresses only: no file:, ftp: or data:, also after a redirect."""
+    opener = urllib.request.OpenerDirector()
+    for handler in (
+        urllib.request.HTTPHandler,
+        urllib.request.HTTPSHandler,
+        urllib.request.HTTPRedirectHandler,
+        urllib.request.HTTPDefaultErrorHandler,
+        urllib.request.HTTPErrorProcessor,
+        urllib.request.UnknownHandler,
+    ):
+        opener.add_handler(handler())
+    return opener
 
 
 def open_links(report: LayoutReport) -> None:
     report.links_opened = True
+    opener = web_opener()
     for url in report.links:
-        request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         try:
-            with urllib.request.urlopen(request, timeout=15):
+            request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with opener.open(request, timeout=15):
                 continue
         except urllib.error.HTTPError as exc:
             gone = exc.code in (404, 410)

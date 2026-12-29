@@ -482,7 +482,7 @@ def parse_chart(text: str) -> Chart:
     """Settings as 'key: value' lines, then a pipe table: names first, numbers after."""
     options: dict[str, str] = {}
     lines = [line for line in text.splitlines() if line.strip()]
-    while lines and not lines[0].lstrip().startswith("|"):
+    while lines and not (len(lines) > 1 and _table_start(lines[0], lines[1])):
         key, colon, value = lines.pop(0).partition(":")
         key = key.strip().lower()
         if not colon or key not in CHART_KEYS:

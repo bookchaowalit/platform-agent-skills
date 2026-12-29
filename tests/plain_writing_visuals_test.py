@@ -154,7 +154,7 @@ class ParseTests(unittest.TestCase):
 
     def test_ticks_are_round_and_hold_zero(self) -> None:
         self.assertEqual(doc_charts.ticks(83, 144), [0, 50, 100, 150])
-        self.assertEqual(doc_charts.ticks(0, 0)[0], 0)
+        self.assertEqual(doc_charts.ticks(0, 0), [0, 0.25, 0.5, 0.75, 1])
         low = doc_charts.ticks(-4, 13)
         self.assertLessEqual(low[0], -4)
         self.assertIn(0, low)
@@ -166,6 +166,15 @@ class ParseTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "type: bar"):
             doc_charts.chart_html(block, "#1f4e79", LABELS)
+
+    def test_wide_values_and_a_table_without_outer_pipes(self) -> None:
+        for text in (
+            chart("type: column\ntitle: t", "| m | a | b |", "| Jan | 1,000 | 2,000 |"),
+            chart("type: line\ntitle: t", "| m | a |", "| Jan | 0 |", "| Feb | 0 |"),
+            "type: bar\ntitle: t\nMonth | Count\n--- | ---\nJan | 1",
+        ):
+            block = doc_model.parse_chart(text)
+            self.assertIn("Jan", doc_charts.chart_html(block, "#1f4e79", LABELS))
 
     def test_text_is_escaped(self) -> None:
         block = doc_model.parse_chart(
@@ -214,11 +223,15 @@ class ExportTests(unittest.TestCase):
         source = self.write("```kpi\nTBD | clicks\n```")
         code, result = run(source, "--to", "docx")
         self.assertEqual(code, 1, result)
+        check = result["check"]
+        assert isinstance(check, dict)
+        self.assertLess(check["score"], 100)
 
     def test_logo_ratio(self) -> None:
         for text in (
             SVG_LOGO,
             '<svg xmlns="http://www.w3.org/2000/svg" width="90px" height="30px"/>',
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1.5e2 50"/>',
         ):
             path = self.out / "a.svg"
             path.write_text(text, encoding="utf-8")
@@ -243,13 +256,10 @@ class LayoutTests(ExportTests):
             f"{n},000,000 | ตัวชี้วัดชื่อยาวพอสมควรที่ {n} | ▲ {n}%" for n in range(1, 9)
         )
         body += f"\n\n```kpi\n{cards}\n```"
-        for meta in (
-            "",
-            "orientation: landscape\n",
-        ):  # and a cover, contents and header
-            code, result = self.pdf(body, meta)
-            self.assertEqual(rules(result), [])
-            self.assertEqual(code, 0)
+        for meta in ("", "orientation: landscape\n"):
+            _, result = self.pdf(body, meta)
+            # A machine without a Thai font (CI) reports that, and nothing else.
+            self.assertEqual(set(rules(result)) - {"missing-letter"}, set())
 
     def test_blank_page_is_found(self) -> None:
         code, result = self.pdf(
@@ -289,7 +299,7 @@ class LayoutTests(ExportTests):
         self.assertIn("blank-page", rules(result))
 
     def test_browser_look_finds_each_problem(self) -> None:
-        self.assertEqual(self.look("<p>fine</p>"), [])
+        self.assertEqual(self.look("<p>fine <a href='#'>top</a></p>"), [])
         self.assertEqual(self.look("<div style='width:300mm'>wide</div>"), ["overflow"])
         self.assertEqual(
             self.look(
@@ -338,6 +348,51 @@ class LayoutTests(ExportTests):
 
 
 class FileTests(unittest.TestCase):
+    def test_letters_the_font_does_not_have(self) -> None:
+        for text, expected in (
+            (b"<00470000> Tj", True),
+            (b"<04700001> Tj", False),  # zeros across two letters
+        ):
+            data = (
+                b"%PDF-1.7\n1 0 obj\n<</Type /Page /Contents 2 0 R>>\nendobj\n"
+                b"2 0 obj\n<<>>stream\nBT " + text + b" ET\nendstream\nendobj\n"
+            )
+            found = [f.rule for f in check_pdf.look_at_file(data).findings]
+            self.assertEqual("missing-letter" in found, expected, text)
+
+    def test_order_drawings_fonts_title_and_links(self) -> None:
+        body = {
+            1: b"<</Type /Catalog /Pages 2 0 R>>",
+            2: b"<</Type /Pages /Kids [6 0 R 3 0 R]>>",
+            3: b"<</Type /Page /Contents 4 0 R>>",  # second page, stored first: blank
+            4: b"<<>>stream\n\nendstream",
+            5: b"[7 0 R]",
+            6: b"<</Type /Page /Contents 5 0 R>>",
+            7: b"<<>>stream\n0 0 400 600 re f\nendstream",
+            8: b"<</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>",
+            9: b"<</Title (Report)>>",
+            10: b"<</URI <68747470733a2f2f6578616d706c652e636f6d>>>",
+            11: b"<</URI (https://[broken)>>",
+        }
+        data = b"%PDF-1.7\n" + b"".join(
+            b"%d 0 obj\n%s\nendobj\n" % (n, text) for n, text in body.items()
+        )
+        report = check_pdf.look_at_file(data + b"trailer <</Info 9 0 R>>")
+        self.assertEqual(
+            [(f.rule, f.where) for f in report.findings],
+            [("blank-page", "หน้า 2"), ("font-not-embedded", "Helvetica")],
+        )
+        self.assertEqual(report.links, ["https://[broken", "https://example.com"])
+        report.links = ["https://[broken"]
+        check_pdf.open_links(report)
+        self.assertEqual(report.findings[-1].rule, "link-unsure")
+
+    def test_only_web_addresses_are_opened(self) -> None:
+        with self.assertRaises(OSError):
+            check_pdf.web_opener().open("file:///etc/hosts")
+        with self.assertRaises(OSError):
+            check_pdf.web_opener().open("ftp://localhost/x")
+
     def test_unreadable_files_are_errors(self) -> None:
         for data in (b"hello", b"%PDF-1.7\n", b"%PDF-1.7\ntrailer <</Encrypt 5 0 R>>"):
             with self.subTest(data), self.assertRaises(check_pdf.PdfReadError):

@@ -395,6 +395,9 @@ def find_logo(value: str, base: Path) -> Path | None:
     return path
 
 
+SVG_NUMBER = r"-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
+
+
 def logo_ratio(path: Path) -> float | None:
     """Width divided by height."""
     if path.suffix.lower() != ".svg":
@@ -404,10 +407,10 @@ def logo_ratio(path: Path) -> float | None:
         root = ElementTree.fromstring(path.read_bytes())
     except ElementTree.ParseError:
         return None
-    box = re.findall(r"-?[\d.]+", root.get("viewBox", ""))
+    box = re.findall(SVG_NUMBER, root.get("viewBox", ""))
     if len(box) != 4:
         box = ["0", "0"] + [
-            m.group() if (m := re.match(r"[\d.]+", root.get(side, ""))) else "0"
+            m.group() if (m := re.match(SVG_NUMBER, root.get(side, ""))) else "0"
             for side in ("width", "height")
         ]
     width, height = float(box[2]), float(box[3])
@@ -1565,6 +1568,8 @@ def check_visual_words(doc: Document, report: check_writing.Report, kind: str) -
     if found:
         report.findings[:0] = found
         report.verdict = "revise"
+        lost = len(found) * check_writing.SEVERITY_WEIGHT["high"]
+        report.score = max(0, report.score - lost)
 
 
 def export(args: argparse.Namespace) -> tuple[int, dict[str, object]]:

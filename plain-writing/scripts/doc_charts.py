@@ -25,9 +25,12 @@ BAR = 14.0
 
 
 def text_width(text: str, size: float) -> float:
-    """Estimate the printed width; Thai marks above and below take no room."""
+    """Estimate the printed width; Thai marks above and below take no room.
+
+    On the wide side, so a wider fallback font still fits.
+    """
     wide = sum(1 for ch in text if unicodedata.category(ch) not in ("Mn", "Me", "Cf"))
-    return wide * size * 0.58
+    return wide * size * 0.66
 
 
 def series_colors(chart: Chart, brand: str) -> list[str]:
@@ -46,7 +49,9 @@ def number(value: float) -> str:
 def ticks(low: float, high: float) -> list[float]:
     """Round axis steps that always include zero."""
     low, high = min(0.0, low), max(0.0, high)
-    span = (high - low) or 1.0
+    if low == high:  # every value is zero
+        high = 1.0
+    span = high - low
     raw = span / 4
     base = 10.0 ** math.floor(math.log10(raw))
     step = next(base * m for m in (1, 2, 2.5, 5, 10) if base * m >= raw * 0.999)
@@ -146,10 +151,11 @@ def _columns(chart: Chart, colors: list[str], label: str) -> str:
     slot = (WIDTH - 14 - left) / len(chart.labels)
     count = len(chart.names)
     bar = min(24.0, (slot * 0.8 - 2 * (count - 1)) / count)
-    group = count * bar + 2 * (count - 1)
     widest = max(text_width(c, 11.5) for row in chart.cells for c in row)
+    pitch = max(bar + 2, widest + 3) if count > 1 else bar
+    group = (count - 1) * pitch + bar
     names = max(text_width(n, 11.5) for n in chart.labels)
-    if (count > 1 and widest > bar + 2) or widest > slot or names > slot - 4:
+    if bar < 4 or group - bar + widest > slot - 4 or names > slot - 4:
         raise ValueError(
             f"chart {chart.title!r}: the names or values do not fit side by side; use type: bar"
         )
@@ -157,7 +163,7 @@ def _columns(chart: Chart, colors: list[str], label: str) -> str:
         middle = left + slot * (i + 0.5)
         parts.append(_text(middle, height - 11, name, 11.5, MUTED, "middle"))
         for s, value in enumerate(chart.values[i]):
-            x = middle - group / 2 + s * (bar + 2)
+            x = middle - group / 2 + s * pitch
             tall = (bottom - top) * (value or 0.0) / (high - low)
             if tall > 0:
                 r = min(4.0, tall, bar / 2)
@@ -182,8 +188,9 @@ def _columns(chart: Chart, colors: list[str], label: str) -> str:
 def _shown_ticks(chart: Chart, room: float) -> list[int]:
     """Which x labels to print: evenly spaced, always the first and the last."""
     count = len(chart.labels)
-    widest = max(text_width(n, 11) for n in chart.labels) + 18
-    fit = max(2, int(room // widest))
+    # The first and last labels stand inside the chart, so they need half a label more.
+    widest = max(text_width(n, 11) for n in chart.labels) * 1.5 + 12
+    fit = max(2, int(room // widest) + 1)
     step = max(1, math.ceil((count - 1) / max(1, fit - 1)))
     shown = list(range(0, count, step))
     if shown[-1] != count - 1:

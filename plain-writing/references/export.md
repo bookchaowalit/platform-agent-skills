@@ -107,7 +107,7 @@ Every PDF is checked right after it is written (`scripts/check_pdf.py`).
 
 | Must fix (exit 4) | Worth a look |
 |---|---|
-| content wider than the page or its box; missing picture or diagram; chart text cut or overlapping; jump to a heading that is not there; blank page; font not embedded; web link answering 404 or 410 | picture under 110 dpi; page with about one line on it; file over 10 MB; no title in the file; web link that could not be opened |
+| content wider than the page or its box; missing picture or diagram; chart text cut or overlapping; jump to a heading that is not there; blank page; font not embedded; letter the font does not have (no Thai font on the machine); web link answering 404 or 410 | picture under 110 dpi; page with about one line on it; file over 10 MB; no title in the file; web link that could not be opened |
 
 Web links are opened only with `--check-links`; without it the result says how
 many were not tried. `check_pdf.py any.pdf` checks a PDF from another tool, the
