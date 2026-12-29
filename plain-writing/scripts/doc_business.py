@@ -17,7 +17,7 @@ import re
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
-from doc_model import Block, Document, Items, Paragraph, Span, Table
+from doc_model import Block, Document, Heading, Items, Paragraph, Span, Table
 
 TYPES = ("invoice", "contract", "case-study")
 # ISO 4217 currencies without cents, then those with three decimals.
@@ -47,6 +47,7 @@ LABELS = {
         "contract_number": "เลขที่สัญญา",
         "date": "วันที่",
         "due": "ครบกำหนดชำระ",
+        "payment": "การชำระเงิน",
         "version": "ฉบับ",
         "invoice_seller": "ผู้ออกใบแจ้งหนี้",
         "invoice_client": "เรียกเก็บจาก",
@@ -81,6 +82,7 @@ LABELS = {
         "contract_number": "Contract number",
         "date": "Date",
         "due": "Payment due",
+        "payment": "How to pay",
         "version": "Version",
         "invoice_seller": "From",
         "invoice_client": "Bill to",
@@ -402,6 +404,18 @@ def party(doc: Document, side: str) -> list[str]:
     return [value] if isinstance(value, str) and value else doc.meta_list(side)
 
 
+def with_payment(doc: Document, body: list[Block], lang: str) -> list[Block]:
+    """The payment lines from the top of the file, placed right under the bill."""
+    lines = party(doc, "payment")
+    out: list[Block] = []
+    for block in body:
+        out.append(block)
+        if isinstance(block, Items):
+            out.append(Heading(2, [Span(LABELS[lang]["payment"])]))
+            out.append(Paragraph([Span("\n".join(lines))]))
+    return out
+
+
 def head_html(
     doc: Document, layout: str, lang: str, title: str, brand: str, note: str
 ) -> str:
@@ -472,7 +486,7 @@ def validate(
     if layout == "case-study":
         return
     needed = ["doc_id", "date", "seller", "client"]
-    needed += ["due"] if layout == "invoice" else []
+    needed += ["due", "payment"] if layout == "invoice" else []
     missing = [key for key in needed if not doc.meta_str(key)]
     if missing:
         raise ValueError(f"{layout} needs {', '.join(missing)} at the top of the file")

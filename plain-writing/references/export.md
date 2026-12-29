@@ -101,6 +101,7 @@ Quote a field in the settings: `doc_id: "[number]"`.
 |---|---|
 | `seller`, `client` | Lists, one line of the address block each; the first line is the name |
 | `doc_id`, `date`, `due` | Number and dates, written `2027-01-31`; Thai files show the Buddhist year |
+| `payment` | Invoice, required: a list with the bank, account name and number. Printed under the bill as How to pay |
 | `vat_registered: yes` | Allows `vat` in the bill. Only for a seller who is registered |
 | `legal_reviewed: "A. Lawyer, 2027-01-04"` | Contract: who read it and when. Without a name and a past date the file says draft |
 | `client_approved: "Ms A by email, 2027-01-04"` | Case study: who allowed it. Without it the file says do not publish. Neither value is printed |

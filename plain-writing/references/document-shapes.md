@@ -44,7 +44,7 @@ Start from `templates/`; `references/export.md` has the settings and rules.
 
 | Type | Sections the checker looks for |
 |---|---|
-| `invoice` | How to pay (payment, ชำระ). One page |
+| `invoice` | None; the exporter needs `payment` at the top and one `items` block. One page |
 | `contract` | Scope, payment, acceptance, ownership of the work, confidentiality, liability, termination, law and disputes. Clauses are numbered in the text (1.1, 1.2) so a reference stays right |
 | `case-study` | Problem, what we did, result, where the numbers come from. One or two pages |
 

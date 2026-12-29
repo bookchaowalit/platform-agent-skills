@@ -30,6 +30,7 @@ date: 2027-01-05
 due: 2027-01-12
 seller: [Example Studio, 1 Sample Road]
 client: [Sample Shop, 2 Sample Road]
+payment: [Sample Bank, Account 000-0]
 {extra}---
 
 # Invoice
@@ -38,9 +39,7 @@ client: [Sample Shop, 2 Sample Road]
 {items}
 ```
 
-## How to pay
-
-Transfer to the account in the contract.
+Thank you. Send the slip to the shop.
 """
 CASE = """---
 doc_type: case-study
@@ -220,6 +219,7 @@ class Invoice(unittest.TestCase):
         good = invoice()
         for old, new, reason in (
             ("doc_id: INV-2027-001\n", "", "doc_id"),
+            ("payment: [Sample Bank, Account 000-0]\n", "", "payment"),
             ("due: 2027-01-12", "due: 2027-01-01", "before"),
             ("due: 2027-01-12", "due: 12/01/2027", "2027-01-31"),
             ("doc_id: INV-2027-001", "doc_id: [INV-1]", "quotes"),
@@ -231,29 +231,19 @@ class Invoice(unittest.TestCase):
                 self.assertEqual((code, shown), (2, ""))
                 self.assertIn(reason, err)
 
-    def test_payment_section_is_a_section_not_the_title(self) -> None:
-        text = invoice().replace("# Invoice\n", "# Invoice and payment terms\n")
-        self.assertEqual(run(text)[0], 0)
-        self.assertEqual(run(text.replace("## How to pay", "## Wire transfer"))[0], 0)
-        self.assertEqual(run(text.replace("## How to pay", "## Thank you"))[0], 1)
-        for title, code in (
-            ("Bank fees", 1),
-            ("Transfer fees", 1),
-            ("ค่าธรรมเนียมการโอนเงิน", 1),
-            ("Payment and fees", 0),
-            ("ACH transfer", 0),
-            ("ชำระเงินและค่าธรรมเนียม", 0),
-        ):
-            with self.subTest(title=title):
-                other = text.replace("## How to pay", f"## {title}")
-                self.assertEqual(run(other)[0], code)
-        self.assertEqual(run(text.replace("## How to pay", "# How to pay"))[0], 0)
+    def test_payment_lines_stand_under_the_bill(self) -> None:
+        code, _, shown, _ = run(invoice())
+        self.assertEqual(code, 0)
+        page, word = shown.split("\nWORD\n")
+        self.assertIn("Sample Bank<br>Account 000-0", page)
+        self.assertIn("How to pay", word)
+        self.assertIn("Account 000-0", word)
 
     def test_a_field_left_in_any_place_blocks_it(self) -> None:
         for old, new in (
             ("Sample Shop", '"[ชื่อลูกค้า]"'),
             ("Site | 1 | 100", "[งาน] | 1 | 100"),
-            ("the account in the contract", "[เลขที่บัญชี]"),
+            ("Account 000-0", '"[เลขที่บัญชี]"'),
         ):
             with self.subTest(new=new):
                 code, result, shown, _ = run(invoice().replace(old, new))

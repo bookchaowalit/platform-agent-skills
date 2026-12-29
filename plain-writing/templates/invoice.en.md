@@ -18,6 +18,10 @@ client:
   - "[Client's legal name]"
   - "[Client's address]"
   - "Tax ID [number, or delete this line]"
+payment:
+  - "Bank: [bank name and SWIFT code]"
+  - "Account name: [account name]"
+  - "Account number: [account number]"
 ---
 
 # Invoice
@@ -29,13 +33,5 @@ currency: USD
 [Work and payment stage] | 1 | [price]
 [Next line, or delete it] | [quantity and unit] | [unit price]
 ```
-
-## How to pay
-
-| Detail | Value |
-|---|---|
-| Bank | [Bank name and SWIFT code] |
-| Account name | [Account name] |
-| Account number | [Account number] |
 
 Please quote the invoice number with your transfer and send the slip to [email]. This is not a tax invoice or a receipt.

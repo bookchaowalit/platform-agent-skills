@@ -429,19 +429,6 @@ SHAPES: dict[str, dict[str, list[str]]] = {
             "ต้องการความช่วยเหลือ",
         ],
     },
-    "invoice": {
-        "payment": [
-            "payment",
-            "how to pay",
-            "transfer",
-            "bank details",
-            "bank account",
-            "ชำระ",
-            "โอนเงิน",
-            "การโอน",
-            "บัญชีธนาคาร",
-        ]
-    },
     "contract": {
         "scope": ["scope", "services", "ขอบเขต"],
         "payment": ["fee", "payment", "ค่าบริการ", "ค่าจ้าง", "ชำระ"],
@@ -469,9 +456,6 @@ SHAPES: dict[str, dict[str, list[str]]] = {
 }
 # Length limits in "units" (English words + Thai characters / 4).
 MAX_UNITS = {"memo": 600, "email": 250, "status": 400, "post": 450}
-FEES_ONLY = re.compile(
-    r"^(?!.*(?:\band\b|&)).*\b(?:fees?|charges?)$|^(?!.*และ)ค่าธรรมเนียม"
-)
 NO_HEADINGS = {"email", "post"}
 
 
@@ -927,15 +911,9 @@ def check_shape(lines: list[Line], findings: list[Finding], doc_type: str) -> No
         return
     found: dict[str, int] = {}
     for position, line in enumerate(headings):
-        if (
-            position == 0
-            and line.level == 1
-            and doc_type in ("invoice", "contract", "case-study")
-        ):
+        if position == 0 and line.level == 1 and doc_type in ("contract", "case-study"):
             continue  # the title names the document, it is not one of its sections
         title = line.text.lower().strip()
-        if doc_type == "invoice" and FEES_ONLY.search(title):
-            continue  # who pays the fees is not how to pay
         for group, keys in shape.items():
             if group not in found and any(key in title for key in keys):
                 found[group] = position

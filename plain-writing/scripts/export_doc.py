@@ -221,6 +221,8 @@ def prepare(doc: Document, opts: Options) -> Prepared:
     body = list(doc.blocks)
     if len(h1) == 1:
         body.remove(h1[0])
+    if opts.layout == "invoice":
+        body = doc_business.with_payment(doc, body, opts.lang)
     title = doc.title or "Untitled"
     short = re.sub(r"^.{1,60}?\s+[\u2014-]\s+", "", title, count=1)
     status = doc.meta_str("status")
