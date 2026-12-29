@@ -365,6 +365,8 @@ class Gates(unittest.TestCase):
             lines(by=""),
             lines(by="-"),
             lines(by="N/A"),
+            lines(by="Pending client approval"),
+            lines(by="Awaiting reply"),
             lines(by="รอลูกค้าตอบ"),
             lines(how=""),
         ):
@@ -568,6 +570,9 @@ class Templates(unittest.TestCase):
         self.assertEqual(run(text + "\nUse order `[PO number]` here.\n")[0], 1)
         array = """\nIt sends `["paid", "shipped"]` back.\n"""
         self.assertEqual(run(text + array)[0], 0)
+        self.assertEqual(run(text + "\nSee `sftp://[client]/in`.\n")[0], 1)
+        link = "\n[List](https://example.com/main/TODO.md) and `a@example.com`.\n"
+        self.assertEqual(run(text + link)[0], 0)
         spans = "\nUse `[0]` first. Ask [contact] to check `packing.csv`.\n"
         self.assertEqual(run(text + spans)[0], 1)
         for tag in ("<BR>", '<br class="x">'):

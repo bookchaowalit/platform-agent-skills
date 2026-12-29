@@ -56,7 +56,7 @@ FIELD_TYPES = ("invoice", "contract", "case-study")
 # \[words\] plain text.
 FIELD = re.compile(
     r"(?<!\\)\[(?!(?:[ xX]|\d{1,3})\])[^\]\n]+\](?!\()"
-    r"|(?<![A-Za-z])(?:TODO|TBD)(?![A-Za-z])|\{\{[^}\n]+\}\}"
+    r"|(?<![A-Za-z/_-])(?:TODO|TBD)(?![A-Za-z_-]|\.\w)|\{\{[^}\n]+\}\}"
 )
 # \[words\] are meant to stand there.
 ESCAPED = re.compile(r"\\\[[^\]\n]*\]")
@@ -1091,7 +1091,8 @@ def _own_words(fence: re.Match[str]) -> str:
 def _field_in_code(span: re.Match[str]) -> str:
     """`[x]` is a field somebody forgot, `a[x]` is code."""
     field = re.fullmatch(r"\s*\[[^\]\"'{}]+\]\s*", span.group(2))
-    return span.group(2) if field else ""
+    address = re.search(r"://|@", span.group(2))
+    return span.group(2) if field or address else ""
 
 
 def _groups(heading: str, doc_type: str) -> set[str]:
