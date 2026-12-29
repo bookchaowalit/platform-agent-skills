@@ -242,6 +242,12 @@ class Invoice(unittest.TestCase):
             self.assertIn(f"T-shirt &lt;{size}&gt;", shown)
             self.assertIn(f"T-shirt <{size}>", shown.split("\nWORD\n")[1])
 
+    def test_a_tag_in_a_line_is_never_dropped_in_silence(self) -> None:
+        code, _, _, err = run(invoice("T-shirt <small> | 1 | 100"))
+        self.assertEqual((code, "<small>" in err), (2, True))
+        _, _, shown, _ = run(invoice("T-shirt \\<small\\> | 1 | 100"))
+        self.assertIn("T-shirt &lt;small&gt;", shown)
+
     def test_an_address_in_a_line_is_kept(self) -> None:
         _, _, shown, _ = run(invoice("Mailbox <billing@example.com> | 1 | 100"))
         self.assertEqual(shown.count("Mailbox billing@example.com"), 2)
@@ -509,8 +515,12 @@ class Templates(unittest.TestCase):
         code, _, shown, _ = run(text)
         self.assertEqual(code, 0)
         self.assertIn("[The list] saves", shown)
-        quote = text.replace("The list", "company name")
-        self.assertEqual(run(quote)[0], 0)
+        for words in ("company name", "TODO"):
+            code, _, shown, _ = run(text.replace("The list", words))
+            self.assertEqual(code, 0)
+            word = shown.split("\nWORD\n")[1]
+            report = check_writing.check_text(word, "case-study")
+            self.assertEqual(report.verdict, "ready")
         diagram = "\n```mermaid\nflowchart LR\nA[Checkout] --> B[Payment]\n```\n"
         code, result, _, _ = run(text + diagram)
         self.assertEqual(code, 0)
@@ -537,7 +547,12 @@ class Templates(unittest.TestCase):
         table = empty + "| Number | From |\n|---|---|\n"
         self.assertEqual(run(table)[0], 1)
         self.assertEqual(run(table + "| 12 | Packing log |\n")[0], 0)
-        for title in ("Source: packing logs", "**Source**", "แหล่งข้อมูล"):
+        for title in (
+            "Source: packing logs",
+            "**Source**",
+            "Source \u2014 logs",
+            "แหล่งข้อมูล",
+        ):
             named = text.replace("Where the numbers come from", title)
             self.assertEqual(run(named)[0], 0)
         for title in ("Open-source tools", "Resources", "Source code"):

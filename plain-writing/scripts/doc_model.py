@@ -500,6 +500,9 @@ def parse_items(text: str) -> Items:
                 raise ValueError(f"items setting {key!r} is unknown or given twice")
             settings[key] = pair.group(2)
             continue
+        tag = next((m for m in INLINE.finditer(line) if m.group("html")), None)
+        if tag:  # it would be left out of the bill without a word
+            raise ValueError(f"items: write \\< for a real <, got {tag.group(0)!r}")
         cells = [plain(parse_inline(c)) for c in split_row(line)]
         if len(cells) != 3 or not all(cells):
             raise ValueError(

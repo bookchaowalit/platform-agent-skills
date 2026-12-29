@@ -58,6 +58,8 @@ FIELD = re.compile(
     r"(?<!\\)\[(?!(?:[ xX]|\d{1,3})\])[^\]\n]+\](?!\()"
     r"|(?<![A-Za-z])(?:TODO|TBD)(?![A-Za-z])|\{\{[^}\n]+\}\}"
 )
+# \[words\] are meant to stand there.
+ESCAPED = re.compile(r"\\\[[^\]\n]*\]")
 THAI_CHAR = re.compile(r"[฀-๿]")
 LATIN_WORD = re.compile(r"[A-Za-z][A-Za-z'\u2019-]*")
 EMOJI = re.compile("[\U0001f300-\U0001faff☀-➿⭐✅❌]")
@@ -842,7 +844,7 @@ def _sections_missing(headings: list[Line], shape: dict[str, list[str]]) -> list
     """Sections left over when every heading stands for one section only."""
     # "Source" alone is where the numbers come from; "Source code", "Resources" are not.
     names = [re.sub(r"resources?|[*_`]", "", h.text.lower()) for h in headings]
-    alone = r"^([\d.\s]*)source(?=\s*(?::|$))"
+    alone = r"^([\d.\s]*)source(?=\s*(?:$|[:(/,|\u2013\u2014])|\s+-\s)"
     names = [re.sub(alone, r"\1sources", name) for name in names]
     fits = {
         group: [i for i, name in enumerate(names) if any(k in name for k in keys)]
@@ -1037,9 +1039,7 @@ def check_ready(lines: list[Line], findings: list[Finding], doc_type: str) -> No
         return
     count = 0
     for line in lines:
-        for match in PLACEHOLDER.finditer(line.text):
-            if line.text[: match.start()].endswith("\\"):
-                continue  # \[words\] are meant to stand there
+        for match in PLACEHOLDER.finditer(ESCAPED.sub("", line.text)):
             if count < 10:
                 findings.append(
                     Finding(
@@ -1120,7 +1120,7 @@ def check_fields(text: str, findings: list[Finding], doc_type: str) -> None:
         top = re.sub(r"(?m)^([\w-]+\s*:\s*)\[(.*)\]\s*$", r"\1\2", top)
         text = text[head.end() :]
     text = top + re.sub(r"(`+)[^\n]+?\1", "", text)  # settings show no `code`
-    left = FIELD.findall(text)
+    left = FIELD.findall(ESCAPED.sub("", text))
     if left:
         findings.append(
             Finding(
