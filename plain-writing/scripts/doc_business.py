@@ -29,7 +29,11 @@ NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
 # A number, then a unit without digits. "1 000", "1/2", "2 x 3", "1e3", "50%", "3k" and
 # "2 hours 30 minutes" are more than one plain number.
 QUANTITY = re.compile(r"([\d,.]+)(?:(?!\s*[kKM]\b|m\b)\s*(?:[^\W\d_]|\()\D*)?")
-TAX_PAPER = re.compile(r"ใบกำกับภาษี|ใบเสร็จ|\btax invoice\b|\breceipt\b", re.IGNORECASE)
+# The document calls itself one; "Invoice for a receipt printer" does not.
+TAX_PAPER = re.compile(
+    r"(?:^|[/&(+]|\band\b|และ)\s*(?:ใบกำกับภาษี|ใบเสร็จ|tax invoice\b|receipt\b(?!\s+[a-z]))",
+    re.IGNORECASE,
+)
 YES = {"yes", "true", "1"}
 SCALARS = ("title", "doc_id", "date", "due", "vat_registered")
 GATES = {"contract": "legal_reviewed", "case-study": "client_approved"}
@@ -350,14 +354,13 @@ def show_date(value: str, lang: str) -> str:
 
 
 def approved(doc: Document, layout: str) -> bool:
-    """The gate key holds who said yes and the day: 'yes, Khun A by email, 2027-01-05'."""
-    value = doc.meta_str(GATES[layout])
-    days = [_date(d) for d in re.findall(r"\d{4}-\d{2}-\d{2}", value)]
-    who = re.sub(r"[\d\W_]+", "", re.sub(r"\d{4}-\d{2}-\d{2}", "", value[4:]))
-    return (
-        value.lower().startswith("yes,")
-        and bool(who)
-        and any(d and d <= dt.date.today() for d in days)
+    """The gate key says 'yes, <who>, <day>', like 'yes, Khun A by email, 2027-01-05'."""
+    said = re.fullmatch(r"(?i)yes,\s*(.+?),\s*([\d-]+)", doc.meta_str(GATES[layout]))
+    if not said or re.match(r"(?i)(?:by|via|through|on)\b|ทาง|โดย", said.group(1)):
+        return False
+    day = _date(said.group(2))
+    return bool(re.search(r"[^\W\d_]", said.group(1))) and bool(
+        day and day <= dt.date.today()
     )
 
 

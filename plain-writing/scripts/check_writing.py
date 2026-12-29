@@ -799,6 +799,31 @@ def check_english(
             )
 
 
+def _sections_missing(headings: list[Line], shape: dict[str, list[str]]) -> list[str]:
+    """Sections left over when every heading stands for one section only."""
+    fits = {
+        group: [
+            i for i, h in enumerate(headings) if any(k in h.text.lower() for k in keys)
+        ]
+        for group, keys in shape.items()
+    }
+    taken: dict[int, str] = {}
+
+    def place(group: str, seen: set[int]) -> bool:
+        for i in fits[group]:
+            if i not in seen:
+                seen.add(i)
+                if i not in taken or place(taken[i], seen):
+                    taken[i] = group
+                    return True
+        return False
+
+    title = [i for i, h in enumerate(headings) if h.level == 1]
+    if len(title) == 1:
+        fits = {group: [i for i in at if i != title[0]] for group, at in fits.items()}
+    return [group for group in shape if not place(group, set())]
+
+
 def check_shape(lines: list[Line], findings: list[Finding], doc_type: str) -> None:
     outward = doc_type in OUTWARD_TYPES
     headings = [line for line in lines if line.kind == "heading"]
@@ -922,9 +947,9 @@ def check_shape(lines: list[Line], findings: list[Finding], doc_type: str) -> No
         for group, keys in shape.items():
             if group not in found and any(key in title for key in keys):
                 found[group] = position
-                if doc_type == "case-study":
-                    break  # "Results before launch" is not also the result
     missing = [group for group in shape if group not in found]
+    if doc_type == "case-study":
+        missing = _sections_missing(headings, shape)
     if missing:
         names = ", ".join(missing)
         findings.append(
@@ -1009,6 +1034,7 @@ def check_fields(text: str, findings: list[Finding], doc_type: str) -> None:
     text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
     # Code and diagrams use brackets of their own; cards, charts and bills do not.
     text = re.sub(r"(?ms)^```(\w*)[^\n]*\n(.*?)^```\s*$", _own_words, text)
+    text = re.sub(r"(`+)[^\n]+?\1", "", text)
     head = re.match(r"---\n.*?\n---\n", text, flags=re.DOTALL)
     if head:  # drop remarks, and the brackets that make a list
         top = re.sub(r"(?m)^\s*#.*$", "", head.group(0))

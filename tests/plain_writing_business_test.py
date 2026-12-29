@@ -247,6 +247,17 @@ class Invoice(unittest.TestCase):
         self.assertIn("How to pay", word)
         self.assertIn("Account 000-0", word)
 
+    def test_a_title_may_name_the_work(self) -> None:
+        for title, code in (
+            ("Invoice for receipt printer installation", 0),
+            ("Invoice and receipt printer", 0),
+            ("Invoice / Receipt", 2),
+            ("ใบแจ้งหนี้/ใบกำกับภาษี", 2),
+        ):
+            with self.subTest(title=title):
+                text = invoice().replace("title: Invoice", f"title: {title}")
+                self.assertEqual(run(text)[0], code)
+
     def test_a_field_left_in_any_place_blocks_it(self) -> None:
         for old, new in (
             ("Sample Shop", '"[ชื่อลูกค้า]"'),
@@ -269,6 +280,8 @@ class Gates(unittest.TestCase):
             "yes, 2020-01-02",
             "Ms A by email, 2020-01-02",
             "Awaiting client approval, 2020-01-02",
+            "yes, by email, 2020-01-02",
+            "yes, ทางอีเมล, 2020-01-02",
             "No, 2020-01-02",
             "Ms A has not answered, 2020-01-02",
             "คุณ ก ไม่อนุญาต, 2020-01-02",
@@ -363,6 +376,7 @@ class Templates(unittest.TestCase):
         self.assertEqual(run(quote)[0], 0)
         diagram = "\n```mermaid\nflowchart LR\nA[Checkout] --> B[Payment]\n```\n"
         self.assertEqual(run(text + diagram)[0], 0)
+        self.assertEqual(run(text + "\nWe read `items[id]` first.\n")[0], 0)
         card = "\n```kpi\n[number] | Orders\n```\n"
         self.assertEqual(run(text + diagram + card)[0], 1)
 
@@ -372,6 +386,11 @@ class Templates(unittest.TestCase):
         )
         self.assertEqual(run(text)[0], 0)
         self.assertEqual(run(text.replace("## The result", "## Thanks"))[0], 1)
+        both = CASE.format(approved="").replace("## The result", "## Thanks")
+        both = both.replace(
+            "## The problem", "## Results before and after\n\n## The problem"
+        )
+        self.assertEqual(run(both)[0], 0)
 
     def test_sections_may_be_top_level_headings(self) -> None:
         text = CASE.format(approved="")
