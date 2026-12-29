@@ -200,6 +200,8 @@ class Sums(unittest.TestCase):
             "Work | 3 K | 100",
             "Work | 1 and a half hours | 100",
             "Work | 1 Dozen | 100",
+            "Work | 1 (dozen) | 100",
+            "Work | 1 doz | 100",
             "Work | 3 bn | 100",
             "Work | 1 | ~~100~~150",
             "Work | ~~1~~2 | 100",
@@ -370,6 +372,7 @@ class Gates(unittest.TestCase):
             lines(by=""),
             lines(by="-"),
             lines(by="N/A"),
+            lines(how="No approval yet"),
             lines(by="ไม่ทราบ"),
             lines(by="Pending client approval"),
             lines(by="Awaiting reply"),
@@ -583,7 +586,8 @@ class Templates(unittest.TestCase):
         self.assertEqual(run(text + "\nFor `[client's name]`.\n")[0], 1)
         self.assertEqual(run(text + "\nQuote `PO-[number]`.\n")[0], 1)
         self.assertEqual(run(text + "\nSee `sftp://[client]/in`.\n")[0], 1)
-        link = "\n[List](https://example.com/main/TODO.md) and `a@example.com`.\n"
+        link = "\n[List](https://example.com/TODO.md?status=TODO), `a@example.com`.\n"
+        link += "\n```\ndeploy [options]\n````\n"
         self.assertEqual(run(text + link)[0], 0)
         spans = "\nUse `[0]` first. Ask [contact] to check `packing.csv`.\n"
         self.assertEqual(run(text + spans)[0], 1)

@@ -1176,7 +1176,9 @@ def check_fields(text: str, findings: list[Finding], doc_type: str) -> None:
         return
     text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
     # Code and diagrams use brackets of their own; cards, charts and bills do not.
-    text = re.sub(r"(?ms)^\s*(```+|~~~+)(\w*)[^\n]*\n(.*?)^\s*\1\s*$", _own_words, text)
+    text = re.sub(
+        r"(?ms)^\s*(```+|~~~+)(\w*)[^\n]*\n(.*?)^\s*\1[`~]*\s*$", _own_words, text
+    )
     # In a web address, filter[status]= is the name of a setting; its value is not.
     text = re.sub(r"(?<=[?&])[\w-]+(?:\[[^\]\s]*\])+(?==)", "", text)
     head = re.match(r"---\n.*?\n---\n", text, flags=re.DOTALL)
@@ -1186,6 +1188,10 @@ def check_fields(text: str, findings: list[Finding], doc_type: str) -> None:
         top = re.sub(r"(?m)^([\w-]+\s*:\s*)\[(.*)\]\s*$", r"\1\2", top)
         text = text[head.end() :]
     text = top + re.sub(IN_CODE, _field_in_code, text)
+    # TODO in an address is a file or a status, not a word left behind.
+    text = re.sub(
+        r"https?://[^\s)>]+", lambda url: re.sub(r"TODO|TBD", "", url.group()), text
+    )
     left = FIELD.findall(ESCAPED.sub("", text))
     if left:
         findings.append(

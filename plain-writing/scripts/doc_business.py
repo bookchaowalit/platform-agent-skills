@@ -41,15 +41,15 @@ DECIMALS |= {"CLF": 4, "UYW": 4}
 NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+")
 # A number, then one word for the unit, without digits or a number word. "1 000", "1/2", "2 x 3", "1e3", "50%", "3k" and
 # "2 hours 30 minutes" are more than one plain number.
-COUNTS = r"(?:half|quarter|dozen|gross|hundred|thousand|lakh|crore|[mbtr]+illion|[mbt]l?n|mil)s?(?![\w-])"
+COUNTS = r"(?:half|quarter|dozen|doz|dz|gross|hundred|thousand|lakh|crore|[mbtr]+illion|[mbt]l?n|mil)s?(?![\w-])"
 THAI_COUNTS = "ครึ่ง|โหล|(?<!ส)ร้อย|พัน(?!ธ)|หมื่น|แสน|ล้าน"
 # On purpose: 3m is refused, as it is read as three million too; metres are written 3 m.
 QUANTITY = re.compile(
-    rf"([\d,.]+)(?:(?!\s*[kKMB](?![\w/])|m(?![\w/])|(?i:\s*(?:{COUNTS})|.*(?:{THAI_COUNTS})))\s*(?:[^\W\d_]|\()[^\s\d]*)?"
+    rf"([\d,.]+)(?:(?!\s*[kKMB](?![\w/])|m(?![\w/])|(?i:[\s(]*(?:{COUNTS})|.*(?:{THAI_COUNTS})))\s*(?:[^\W\d_]|\()[^\s\d]*)?"
 )
 # Words for an answer that is not there yet.
 NOBODY = re.compile(
-    r"(?i)\W*(?:n\W?a|none|no|yes|no ?one|nobody|unknown|anonymous|some ?(?:one|body)|(?:pending|a?waiting|not|to be)\b.*|tb[acd]|ไม่.*|ยังไม่.*|รอ(?:\s|ลูกค้า|ทนาย|ตรวจ|ตอบ|คำตอบ|อนุมัติ|ยืนยัน|ผล).*|รอ)\W*"
+    r"(?i)\W*(?:n\W?a|(?:none|no)\b.*|yes|nobody|unknown|anonymous|some ?(?:one|body)|(?:pending|a?waiting|not|to be)\b.*|tb[acd]|ไม่.*|ยังไม่.*|รอ(?:\s|ลูกค้า|ทนาย|ตรวจ|ตอบ|คำตอบ|อนุมัติ|ยืนยัน|ผล).*|รอ)\W*"
 )
 # Nothing else: a tax invoice or a receipt has its own legal form.
 INVOICE_TITLES = ("invoice", "ใบแจ้งหนี้", "ใบแจ้งหนี้ / invoice", "invoice / ใบแจ้งหนี้")
