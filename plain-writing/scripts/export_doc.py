@@ -236,10 +236,9 @@ def prepare(doc: Document, opts: Options) -> Prepared:
     elif is_draft or held:
         label = labels["draft"]
     doc_id = doc.meta_str("doc_id", "document_id", "id")
-    version = doc.meta_str("version").lstrip("vV")
-    right = "  \u00b7  ".join(
-        p for p in (doc_id, f"v{version}" if version else "", label) if p
-    )
+    version = re.sub(r"^[vV](?=\d)", "", doc.meta_str("version"))
+    edition = f"v{version}" if version[:1].isdigit() else version
+    right = "  \u00b7  ".join(p for p in (doc_id, edition, label) if p)
     note = doc.meta_str("note")
     if opts.check_type == "template" and (not note or held):
         note = labels["template_note"]

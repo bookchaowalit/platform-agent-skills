@@ -487,6 +487,8 @@ def read_docx(path: Path) -> str:
             shade = fill.get(f"{{{ns['w']}}}fill", "") if fill is not None else ""
             code = (name, shade) == CODE_LOOK  # how export_doc.py writes `code`
             text += f"`{words}`" if words and code else words
+        if not text and para.find(".//w:drawing", ns) is not None:
+            text = "![](picture)"  # a section may hold a picture alone
         style = para.find("w:pPr/w:pStyle", ns)
         style_id = style.get(f"{{{ns['w']}}}val", "") if style is not None else ""
         level = re.match(r"(?i)(heading|หัวเรื่อง)\s*(\d)", style_id)
@@ -1124,6 +1126,8 @@ def check_text(text: str, doc_type: str = "generic", path: str = "-") -> Report:
         check_english(lines, findings, words, outward)
         check_shape(lines, findings, doc_type)
         check_ready(lines, findings, doc_type)
+    elif doc_type in ("contract", "case-study"):
+        check_shape(lines, findings, doc_type)  # settings alone: no section is there
     check_fields(text, findings, doc_type)
     check_empty_sections(text, findings, doc_type)
     findings.sort(key=lambda f: (-SEVERITY_ORDER[f.severity], f.line))

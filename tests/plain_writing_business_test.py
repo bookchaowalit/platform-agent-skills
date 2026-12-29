@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import io
 import json
 import re
@@ -127,6 +128,10 @@ class Sums(unittest.TestCase):
         self.assertEqual(result.totals[-1], ("Amount due", "0.00"))
         free = bill("discount: 100\nwithholding: 3\nWork | 1 | 100")
         self.assertEqual(free.due, Decimal("0.00"))
+
+    def test_half_may_be_written_without_a_zero(self) -> None:
+        self.assertEqual(bill("Work | .5 hours | 100").due, Decimal("50.00"))
+        self.assertEqual(bill("Work | 2 | .50").due, Decimal("1.00"))
 
     def test_withholding_after_a_deposit_keeps_the_last_cent(self) -> None:
         result = bill("paid: 3067.50\nwithholding: 3\nWork | 1 | 3,100")
@@ -393,6 +398,36 @@ class Templates(unittest.TestCase):
             text + "```items\nA | 1 | [b]\n```\n", "invoice"
         )
         self.assertEqual(report.verdict, "revise")
+
+    def test_a_file_with_only_settings_is_not_a_document(self) -> None:
+        for name in ("contract", "case-study"):
+            with self.subTest(name=name):
+                report = check_writing.check_text("---\ntitle: A\n---\n", name)
+                self.assertEqual(report.verdict, "revise")
+
+    def test_the_word_version_is_kept(self) -> None:
+        for value in ("Version 2", "v2"):
+            with self.subTest(value=value):
+                shown = run(invoice(extra=f"version: {value}\n"))[2]
+                self.assertIn(value, shown)
+                self.assertNotIn(">ersion", shown)
+                self.assertNotIn("vVersion", shown)
+
+    def test_a_picture_alone_fills_a_section_in_word(self) -> None:
+        png = base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk"
+            "YPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+        )
+        text = CASE.format(approved="").split("The shop's own packing log")[0]
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "doc.md"
+            source.with_name("log.png").write_bytes(png)
+            source.write_text(text + "![](log.png)\n", encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                export_doc.main([str(source), "--to", "docx"])
+            word = check_writing.read_docx(source.with_suffix(".docx"))
+        self.assertIn("![](picture)", word)
+        self.assertEqual(check_writing.check_text(word, "case-study").verdict, "ready")
 
     def test_real_brackets_can_be_written(self) -> None:
         text = CASE.format(approved="") + "\n> \\[The list\\] saves us an hour.\n"

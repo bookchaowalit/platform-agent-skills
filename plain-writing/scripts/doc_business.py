@@ -26,7 +26,7 @@ WHOLE = "BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX UYI VND VUV XAF XOF XPF"
 DECIMALS = dict.fromkeys(re.findall(r"\w+", WHOLE), 0)
 DECIMALS |= dict.fromkeys(("BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"), 3)
 DECIMALS |= {"CLF": 4, "UYW": 4}
-NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
+NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+")
 # A number, then a unit without digits. "1 000", "1/2", "2 x 3", "1e3", "50%", "3k" and
 # "2 hours 30 minutes" are more than one plain number.
 QUANTITY = re.compile(r"([\d,.]+)(?:(?!\s*[kKM]\b|m\b)\s*(?:[^\W\d_]|\()\D*)?")
@@ -388,7 +388,7 @@ def head_rows(doc: Document, layout: str, lang: str) -> list[tuple[str, str]]:
         number = "number" if layout == "invoice" else "contract_number"
         pairs = [
             (words[number], doc.meta_str("doc_id")),
-            (words["version"], doc.meta_str("version").lstrip("vV")),
+            (words["version"], re.sub(r"^[vV](?=\d)", "", doc.meta_str("version"))),
             (words["date"], show_date(doc.meta_str("date"), lang)),
             (words["due"], show_date(doc.meta_str("due"), lang)),
         ]
