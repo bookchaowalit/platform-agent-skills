@@ -529,7 +529,15 @@ class Templates(unittest.TestCase):
         self.assertEqual(check_writing.check_text(word, "case-study").verdict, "ready")
 
     def test_words_that_mean_not_yet_block_an_invoice(self) -> None:
-        for word in ("TBD", "TODO", "{{account}}", "`{{order}}`", "`[SKU]`"):
+        for word in (
+            "TBD",
+            "TODO",
+            "{{account}}",
+            "`{{order}}`",
+            "`[SKU]`",
+            "`PO [id]`",
+            "`TODO`",
+        ):
             with self.subTest(word=word):
                 for text in (
                     invoice(f"Work {word} | 1 | 100"),

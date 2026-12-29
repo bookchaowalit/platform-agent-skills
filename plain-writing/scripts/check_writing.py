@@ -1201,15 +1201,21 @@ def check_fields(text: str, findings: list[Finding], doc_type: str) -> None:
     )
     # In a web address, filter[status]= is the name of a setting; its value is not.
     text = re.sub(r"(?<=[?&])[\w-]+(?:\[[^\]\s]*\])+(?==)", "", text)
-    if doc_type != "case-study":  # a bill or a contract has no use for template code
-        text = re.sub(r"`+(\{\{[^}`\n]+\}\})`+", r"\1", text)
     head = re.match(r"---\n.*?\n---\n", text, flags=re.DOTALL)
     top = ""
     if head:  # drop remarks, and the brackets that make a list
         top = re.sub(r"(?m)^\s*#.*$", "", head.group(0))
         top = re.sub(r"(?m)^([\w-]+\s*:\s*)\[(.*)\]\s*$", r"\1\2", top)
         text = text[head.end() :]
-    text = top + re.sub(IN_CODE, _field_in_code, text)
+    # In a bill or a contract only a[x] is code; any other field in `code` is open.
+    strict = doc_type != "case-study"
+    text = top + re.sub(
+        IN_CODE,
+        lambda m: (
+            re.sub(r"\w\[[^\]]*\]", "", m.group(2)) if strict else _field_in_code(m)
+        ),
+        text,
+    )
     # TODO in an address is a file or a status, and [2001:db8::1] a computer.
     text = re.sub(r"(?<=://)\[[\da-fA-F]*:[\da-fA-F:.]*\]", "host", text)
     text = re.sub(
