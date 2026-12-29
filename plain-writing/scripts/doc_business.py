@@ -29,11 +29,8 @@ NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
 # A number, then a unit without digits. "1 000", "1/2", "2 x 3", "1e3", "50%", "3k" and
 # "2 hours 30 minutes" are more than one plain number.
 QUANTITY = re.compile(r"([\d,.]+)(?:(?!\s*[kKM]\b|m\b)\s*(?:[^\W\d_]|\()\D*)?")
-# The document calls itself one; "Invoice for a receipt printer" does not.
-TAX_PAPER = re.compile(
-    r"(?:^|[/&(+,]|\band\b|และ)\s*(?:ใบกำกับภาษี|ใบเสร็จ|tax invoice\b|receipt\b(?!\s+(?!for\b|no\b|number\b)[a-z]))",
-    re.IGNORECASE,
-)
+# Nothing else: a tax invoice or a receipt has its own legal form.
+INVOICE_TITLES = ("invoice", "ใบแจ้งหนี้", "ใบแจ้งหนี้ / invoice", "invoice / ใบแจ้งหนี้")
 YES = {"yes", "true", "1"}
 SCALARS = ("title", "doc_id", "date", "due", "vat_registered")
 GATES = {"contract": "legal_reviewed", "case-study": "client_approved"}
@@ -497,9 +494,10 @@ def validate(
         return
     if days["date"] and days["due"] and days["due"] < days["date"]:
         raise ValueError("due is before the invoice date")
-    if TAX_PAPER.search(doc.title):
+    if doc.title.strip().lower() not in INVOICE_TITLES:
         raise ValueError(
-            "this makes an invoice; a tax invoice or receipt has its own legal form"
+            "the title of an invoice is Invoice or ใบแจ้งหนี้; name the work in subtitle "
+            "(a tax invoice or a receipt has its own legal form)"
         )
     items = [b for b in blocks if isinstance(b, Items)]
     if len(items) != 1:

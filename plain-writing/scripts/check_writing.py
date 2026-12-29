@@ -466,7 +466,7 @@ NO_HEADINGS = {"email", "post"}
 # --- Reading ---------------------------------------------------------------
 
 
-CODE_FONTS = ("Courier New", "Consolas", "Menlo")
+CODE_LOOK = ("Courier New", "EEF1F5")
 
 
 def read_docx(path: Path) -> str:
@@ -480,7 +480,10 @@ def read_docx(path: Path) -> str:
             words = "".join(node.text or "" for node in run.iter(f"{{{ns['w']}}}t"))
             font = run.find("w:rPr/w:rFonts", ns)
             name = font.get(f"{{{ns['w']}}}ascii", "") if font is not None else ""
-            text += f"`{words}`" if words and name in CODE_FONTS else words
+            fill = run.find("w:rPr/w:shd", ns)
+            shade = fill.get(f"{{{ns['w']}}}fill", "") if fill is not None else ""
+            code = (name, shade) == CODE_LOOK  # how export_doc.py writes `code`
+            text += f"`{words}`" if words and code else words
         style = para.find("w:pPr/w:pStyle", ns)
         style_id = style.get(f"{{{ns['w']}}}val", "") if style is not None else ""
         level = re.match(r"(?i)(heading|หัวเรื่อง)\s*(\d)", style_id)
@@ -1045,8 +1048,8 @@ def check_fields(text: str, findings: list[Finding], doc_type: str) -> None:
     # Code and diagrams use brackets of their own; cards, charts and bills do not.
     text = re.sub(r"(?ms)^\s*(```+|~~~+)(\w*)[^\n]*\n(.*?)^\s*\1\s*$", _own_words, text)
     text = re.sub(r"(`+)[^\n]+?\1", "", text)
-    # filter[status] in the query of a web address is part of the address.
-    text = re.sub(r"(https?://[^\s?)]*)\?[^\s)]*", r"\1", text)
+    # In a web address, filter[status]= is the name of a setting; its value is not.
+    text = re.sub(r"(?<=[?&])[\w-]+(?:\[[^\]\s]*\])+(?==)", "", text)
     head = re.match(r"---\n.*?\n---\n", text, flags=re.DOTALL)
     if head:  # drop remarks, and the brackets that make a list
         top = re.sub(r"(?m)^\s*#.*$", "", head.group(0))

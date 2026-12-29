@@ -232,6 +232,7 @@ class Invoice(unittest.TestCase):
             ("due: 2027-01-12", "due: 12/01/2027", "2027-01-31"),
             ("doc_id: INV-2027-001", "doc_id: [INV-1]", "quotes"),
             ("title: Invoice", "title: Tax Invoice", "legal form"),
+            ("title: Invoice", "title: Invoice / Official Receipt", "legal form"),
             ("```items", "```text", "items block"),
         ):
             with self.subTest(new=new):
@@ -247,18 +248,11 @@ class Invoice(unittest.TestCase):
         self.assertIn("How to pay", word)
         self.assertIn("Account 000-0", word)
 
-    def test_a_title_may_name_the_work(self) -> None:
-        for title, code in (
-            ("Invoice for receipt printer installation", 0),
-            ("Invoice and receipt printer", 0),
-            ("Invoice / Receipt", 2),
-            ("Invoice / Receipt No. 123", 2),
-            ("Invoice and Receipt for Consulting", 2),
-            ("ใบแจ้งหนี้/ใบกำกับภาษี", 2),
-        ):
-            with self.subTest(title=title):
-                text = invoice().replace("title: Invoice", f"title: {title}")
-                self.assertEqual(run(text)[0], code)
+    def test_the_work_is_named_under_the_title(self) -> None:
+        extra = "subtitle: Receipt printer installation\n"
+        code, _, shown, _ = run(invoice(extra=extra))
+        self.assertEqual(code, 0)
+        self.assertEqual(shown.count("Receipt printer installation"), 2)
 
     def test_a_field_left_in_any_place_blocks_it(self) -> None:
         for old, new in (
@@ -382,6 +376,8 @@ class Templates(unittest.TestCase):
         self.assertGreaterEqual(result["outputs"][1]["check_score"], 85)
         address = "\n[Log](https://example.com/log?filter[status]=done)\n"
         self.assertEqual(run(text + address)[0], 0)
+        unfinished = address.replace("done", "[report-id]")
+        self.assertEqual(run(text + unfinished)[0], 1)
         sample = "\nWe read `rows[index]`.\n\n```\nrows[index]\n```\n"
         _, _, shown, _ = run(CASE.format(approved="") + sample)
         word = shown.split("\nWORD\n")[1]

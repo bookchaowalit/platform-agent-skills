@@ -127,8 +127,8 @@ rates up at the Revenue Department; the tool does not know them. For work paid
 in stages, bill the stage as one line. Amounts typed into the DOCX afterwards are
 not recalculated: change the Markdown and export again.
 
-The invoice layout is not a tax invoice or a receipt, and a title that says so
-stops the export. An issued invoice is not edited: cancel it and issue a new
+The title of an invoice is `Invoice` or `ใบแจ้งหนี้` and nothing else, because a tax
+invoice and a receipt have their own legal form; name the work in `subtitle`. An issued invoice is not edited: cancel it and issue a new
 number. The contract text is a starting point that a lawyer has not read. A case
 study uses the client's real name, words and numbers only with permission, and
 says where each number comes from.
