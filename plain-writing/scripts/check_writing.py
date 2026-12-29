@@ -1085,7 +1085,8 @@ def _own_words(fence: re.Match[str]) -> str:
 
 def _field_in_code(span: re.Match[str]) -> str:
     """`[x]` is a field somebody forgot, `a[x]` is code."""
-    return span.group(2) if span.group(2).lstrip().startswith("[") else ""
+    field = re.fullmatch(r"\s*\[[^\]\"'{}]+\]\s*", span.group(2))
+    return span.group(2) if field else ""
 
 
 def check_empty_sections(text: str, findings: list[Finding], doc_type: str) -> None:

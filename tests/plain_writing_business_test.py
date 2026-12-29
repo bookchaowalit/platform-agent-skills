@@ -164,6 +164,9 @@ class Sums(unittest.TestCase):
             "3 พันธุ์",
             "3 สร้อย",
             "3m/s",
+            "3 mm",
+            "3 tons",
+            "3 bins",
         ):
             with self.subTest(quantity=quantity):
                 self.assertEqual(bill(f"Work | {quantity} | 10").due, Decimal("30.00"))
@@ -197,6 +200,12 @@ class Sums(unittest.TestCase):
             "Work | 3 K | 100",
             "Work | 1 and a half hours | 100",
             "Work | 1 Dozen | 100",
+            "Work | 3 bn | 100",
+            "Work | 3 billion | 100",
+            "Work | 3 trillions | 100",
+            "Work | 3B | 100",
+            "Work | 3mn | 100",
+            "Work | 3 mln | 100",
             "Work | 2 แสนคำ | 100",
             "Work | 3\u00bd hours | 100",
             "Work | 1 | 1,00",
@@ -543,6 +552,8 @@ class Templates(unittest.TestCase):
         self.assertEqual(run(text + "\n~~~\ndeploy [options]\n~~~\n")[0], 0)
         self.assertEqual(run(text + "\nWe read `items[id]` first.\n")[0], 0)
         self.assertEqual(run(text + "\nUse order `[PO number]` here.\n")[0], 1)
+        array = """\nIt sends `["paid", "shipped"]` back.\n"""
+        self.assertEqual(run(text + array)[0], 0)
         spans = "\nUse `[0]` first. Ask [contact] to check `packing.csv`.\n"
         self.assertEqual(run(text + spans)[0], 1)
         for tag in ("<BR>", '<br class="x">'):
