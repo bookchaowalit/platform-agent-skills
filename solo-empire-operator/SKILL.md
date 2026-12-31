@@ -103,6 +103,7 @@ or silently treat a skipped deployment as a successful release.
 - Security, secrets, permissions, privacy, or boundary review →
   `security-and-privacy`.
 - Client, lead, content, or proposal work → the matching business skill.
+- "Does it work?", or the last check before a pull request → `verify-work`.
 - Unused, dead, or orphaned files → `unused-file-cleanup` (read-only scan
   first; deletion only after approval).
 - Skill inventory, capability gaps, overlap, or lifecycle work →

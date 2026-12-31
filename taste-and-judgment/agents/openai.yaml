@@ -1,0 +1,4 @@
+interface:
+  display_name: "Taste and Judgment"
+  short_description: "Make work that competes, and judge it honestly"
+  default_prompt: "Use $taste-and-judgment to judge whether this work is ready to sell."

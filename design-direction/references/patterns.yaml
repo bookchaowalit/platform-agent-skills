@@ -1,0 +1,28 @@
+# UX patterns by the job they do. "not_when" matters as much as "use_when".
+work-queue: {job: "work through items one after another", use_when: "same action on many items", not_when: "items need free exploring", watch: "next item opens by itself; undo; keyboard"}
+list-detail: {job: "find one, read it, stay in place", use_when: "switching between records often", not_when: "phone width without a clear way back", watch: "keep scroll position and filters"}
+approval: {job: "decide yes or no with confidence", use_when: "money, access or publishing", not_when: "low-risk reversible steps", watch: "what changes, who asked, limits, reason on reject, history"}
+bulk-edit: {job: "change many rows", use_when: "back office with long tables", not_when: "touch only", watch: "count selected, preview, undo"}
+exception-first: {job: "see only what is wrong", use_when: "most items are normal", not_when: "every item must be reviewed by law", watch: "say how many were fine and when it was checked"}
+audit-trail: {job: "prove who did what", use_when: "accounts, stock, health, permissions", not_when: "private drafts", watch: "before and after value, source document"}
+wizard: {job: "finish a rare, long task", use_when: "steps depend on each other", not_when: "daily use by experts", watch: "save and return, summary before sending"}
+one-question: {job: "answer without stress", use_when: "public forms, health, older people", not_when: "experts typing fast", watch: "progress, back without loss"}
+scan-act: {job: "act with one hand on site", use_when: "stock, delivery, tickets", not_when: "desk work", watch: "large targets, sound and vibration, offline queue"}
+timeline: {job: "understand what happened in order", use_when: "cases, orders, patients, agent runs", not_when: "comparison is the job", watch: "group noise, mark who or what acted"}
+board: {job: "move work through stages", use_when: "few stages, small team", not_when: "hundreds of items or strict order", watch: "limits, keyboard move, list view too"}
+dashboard: {job: "notice change and choose where to look", use_when: "a known person checks regularly", not_when: "there is no decision behind the numbers", watch: "comparison, date, link to the rows"}
+watchlist: {job: "follow a few moving things", use_when: "prices, sensors, servers", not_when: "values change daily or slower", watch: "stale mark, colour plus sign"}
+compare: {job: "choose between options", use_when: "two to four options with the same facts", not_when: "options differ in kind", watch: "highlight differences, sticky names on phone"}
+facets: {job: "narrow a large catalogue", use_when: "people know some traits", not_when: "under about 20 items", watch: "counts, clear all, no dead ends"}
+guided-choice: {job: "help someone who does not know the terms", use_when: "gifts, plans, services", not_when: "expert buyers", watch: "explain the result, let them see all"}
+gallery: {job: "judge by looking", use_when: "visual work, products, places", not_when: "differences are in the text", watch: "same crop, real picture, fast thumbnails"}
+showcase-frame: {job: "see in two seconds what a product does", use_when: "many products side by side", not_when: "one product with depth", watch: "one promise, real screen, own colour and layout; vary the frame"}
+case-study: {job: "believe the maker can do it", use_when: "clients and employers", not_when: "a toy with no decisions", watch: "problem, choices dropped, result, what is still missing"}
+try-it: {job: "convince by use", use_when: "the core works without an account", not_when: "it needs private data", watch: "sample data labelled, reset, one next step"}
+before-after: {job: "show the difference", use_when: "the change is visible or measured", not_when: "the before is invented", watch: "same subject, date, source"}
+canvas: {job: "make freely", use_when: "drawing, planning, composing", not_when: "strict data entry", watch: "undo, zoom, shortcuts, autosave"}
+playground: {job: "learn by changing something", use_when: "education, developer tools", not_when: "mistakes cost money", watch: "good default, instant result, share link"}
+feed: {job: "keep up with people", use_when: "community, news", not_when: "there is little new", watch: "an end, mute, report, why it is shown"}
+chat: {job: "ask in own words", use_when: "needs vary, questions are short", not_when: "a form or button is faster", watch: "what it can do, sources, hand over to a person"}
+agent-console: {job: "steer machines that work alone", use_when: "AI or jobs run in the background", not_when: "it finishes in seconds", watch: "doing now, waiting for me, cost, stop, evidence"}
+story-scroll: {job: "feel and remember", use_when: "brand, launch, art", not_when: "repeat visits", watch: "text is there without motion, price and action always reachable"}

@@ -19,7 +19,8 @@ CHROME_BIN, Playwright's chrome-headless-shell, Google Chrome or chromium.
     python3 export_doc.py templates/01-prd.md --type template --to docx
 
 Exit codes: 0 exported, 1 blocked by the checker, 2 usage or read error,
-3 a format could not be built (the others were still written).
+3 a format could not be built (the others were still written), 4 the PDF was
+written but check_pdf.py found a layout problem to fix before sending.
 """
 
 from __future__ import annotations
@@ -30,7 +31,6 @@ import json
 import os
 import re
 import shutil
-import struct
 import subprocess
 import sys
 import tempfile
@@ -42,13 +42,20 @@ from xml.etree import ElementTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import brand_kit
+import check_pdf
 import check_writing
+import doc_business
+import doc_charts
 from doc_model import (
     Block,
+    Chart,
     Code,
     Document,
     Heading,
     Image,
+    Items,
+    Kpi,
     ListBlock,
     PageBreak,
     Paragraph,
@@ -61,8 +68,18 @@ from doc_model import (
     parse_document,
     plain,
 )
+from image_files import image_size, logo_ratio
 
-LAYOUT_TYPES = ("report", "proposal", "pack", "memo", "status", "generic", "template")
+LAYOUT_TYPES = (
+    "report",
+    "proposal",
+    "pack",
+    "memo",
+    "status",
+    "generic",
+    *doc_business.TYPES,
+    "template",
+)
 COVER_TYPES = {"report", "proposal", "pack", "template"}
 MEMO_TYPES = {"memo", "status"}
 DEFAULT_COLOR = "#1f4e79"
@@ -90,6 +107,10 @@ LABELS = {
         "sign": "ลงชื่อ",
         "diagram": "แผนภาพนี้ดูได้ในฉบับ PDF",
         "missing_image": "ไม่พบภาพ",
+        "item": "รายการ",
+        "value": "ค่า",
+        "change": "เปลี่ยนแปลง",
+        "latest": "ล่าสุด",
         "draft_note": "เอกสารฉบับร่างเพื่อพิจารณา ยังไม่ถือเป็นข้อตกลงจนกว่าจะลงนามรับรอง",
         "template_note": "แม่แบบ: กรอกทุกช่องในวงเล็บเหลี่ยมก่อนนำไปใช้",
     },
@@ -111,6 +132,10 @@ LABELS = {
         "sign": "Signed",
         "diagram": "This diagram is shown in the PDF edition",
         "missing_image": "Image not found",
+        "item": "Item",
+        "value": "Value",
+        "change": "Change",
+        "latest": "latest",
         "draft_note": "Draft for review. Not binding until signed.",
         "template_note": "Template: fill in every bracketed field before use.",
     },
@@ -131,6 +156,16 @@ class Options:
     lang: str
     font_dir: Path | None = None
     base_dir: Path = Path(".")
+    logo: Path | None = None
+    kit: brand_kit.Kit | None = None
+    logo_docx: Path | None = None
+    accent: str = ""
+    fields_left: bool = False  # exported with --force while a [field] is still open
+
+    def font_stack(self, part: str = "body") -> str:
+        """The kit's fonts first, then the ones every document falls back to."""
+        families = getattr(self.kit, part) if self.kit else []
+        return "".join(f"'{f}'," for f in families) + FONT_STACK
 
 
 @dataclass
@@ -159,7 +194,12 @@ class Prepared:
 def resolve_types(doc: Document, requested: str | None) -> tuple[str, str]:
     """Return (layout, checker type) from --type, then frontmatter."""
     status = doc.meta_str("status").lower()
-    value = (requested or doc.meta_str("doc_type", "type") or "").lower()
+    own = doc.meta_str("doc_type", "type").lower()
+    value = (requested or own).lower()
+    if value in doc_business.TYPES:
+        return value, "template" if status == "template" else value
+    if requested == "template" and own in doc_business.TYPES:
+        return own, "template"
     if requested == "template" or (not requested and status == "template"):
         return "template", "template"
     if value in ("email", "post"):
@@ -182,22 +222,29 @@ def prepare(doc: Document, opts: Options) -> Prepared:
     body = list(doc.blocks)
     if len(h1) == 1:
         body.remove(h1[0])
+    if opts.layout == "invoice":
+        body = doc_business.with_payment(doc, body, opts.lang)
     title = doc.title or "Untitled"
     short = re.sub(r"^.{1,60}?\s+[\u2014-]\s+", "", title, count=1)
     status = doc.meta_str("status")
     label = ""
-    if opts.layout == "template":
+    is_draft = status.lower() in DRAFT_STATUSES
+    held = ""  # why a contract, invoice or case study may not go out yet
+    if opts.layout in doc_business.TYPES:
+        held = doc_business.draft_note(doc, opts.layout, opts.lang, is_draft)
+    if opts.check_type == "template":
         label = labels["template"]
-    elif status.lower() in DRAFT_STATUSES:
+    elif is_draft or held:
         label = labels["draft"]
     doc_id = doc.meta_str("doc_id", "document_id", "id")
-    version = doc.meta_str("version").lstrip("vV")
-    right = "  \u00b7  ".join(
-        p for p in (doc_id, f"v{version}" if version else "", label) if p
-    )
+    version = re.sub(r"^[vV](?=\d)", "", doc.meta_str("version"))
+    edition = f"v{version}" if version[:1].isdigit() else version
+    right = "  \u00b7  ".join(p for p in (doc_id, edition, label) if p)
     note = doc.meta_str("note")
-    if not note and opts.layout == "template":
+    if opts.check_type == "template" and (not note or held):
         note = labels["template_note"]
+    elif held:
+        note = held
     elif not note and label == labels["draft"]:
         note = labels["draft_note"]
     meta_rows = [
@@ -335,6 +382,12 @@ def html_block(block: Block, p: Prepared, state: dict[str, bool]) -> str:
     if isinstance(block, Quote):
         inner = "".join(f"<p>{html_spans(par)}</p>" for par in block.paragraphs)
         return f"<blockquote>{inner}</blockquote>"
+    if isinstance(block, Kpi):
+        return doc_charts.kpi_html(block)
+    if isinstance(block, Chart):
+        return doc_charts.chart_html(block, p.opts.color, p.labels)
+    if isinstance(block, Items):
+        return doc_business.items_html(block, p.opts.lang)
     if isinstance(block, Code):
         if block.lang == "mermaid":
             state["mermaid"] = True
@@ -363,6 +416,35 @@ def image_path(block: Image, base: Path) -> Path | None:
     return path.resolve() if path.is_file() else None
 
 
+def find_logo(value: str, base: Path) -> Path | None:
+    """The logo file; a wrong path stops the export, so no file goes out without it."""
+    if not value:
+        return None
+    path = (base / Path(value).expanduser()).resolve()
+    if path.suffix.lower() not in (".png", ".jpg", ".jpeg", ".svg"):
+        raise ValueError(f"logo must be a PNG, JPEG or SVG file, got {value!r}")
+    if not path.is_file():
+        raise ValueError(f"logo not found: {path}")
+    if logo_ratio(path) is None:
+        raise ValueError(f"cannot read the size of the logo {path}")
+    return path
+
+
+def logo_header_css(path: Path) -> str:
+    """The logo in the left corner of the running header, 6 mm high at most."""
+    ratio = logo_ratio(path) or 1.0
+    width = min(6 * ratio, 30.0)
+    return (
+        f"padding-left:{width + 3:.1f}mm;background:url('{path.as_uri()}') "
+        f"no-repeat left center/{width:.1f}mm {width / ratio:.1f}mm;"
+    )
+
+
+def brand_spacing(brand: str) -> int:
+    """Wide letters suit a Latin brand line; Thai words fall apart with them."""
+    return 0 if re.search("[\u0e00-\u0e7f]", brand) else 3
+
+
 def _css_str(value: str) -> str:
     return value.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ")
 
@@ -374,6 +456,9 @@ def render_html(p: Prepared) -> str:
     body = "".join(html_block(b, p, state) for b in p.body)
     parts: list[str] = []
     brand = f'<div class="brand">{html.escape(opts.brand)}</div>' if opts.brand else ""
+    if opts.logo:
+        alt = html.escape(opts.brand or "logo", quote=True)
+        brand = f'<img class="logo" src="{opts.logo.as_uri()}" alt="{alt}">{brand}'
     if opts.layout in COVER_TYPES:
         subtitle = p.doc.meta_str("subtitle", "description")
         sub = f'<div class="sub">{html.escape(subtitle)}</div>' if subtitle else ""
@@ -396,6 +481,12 @@ def render_html(p: Prepared) -> str:
             f'<header class="memo">{brand}<h1 class="doc-h1">{html.escape(p.title)}</h1>'
             f'<table class="memo-meta">{rows}</table></header>'
         )
+    elif opts.layout in doc_business.TYPES:
+        parts.append(
+            doc_business.head_html(
+                p.doc, opts.layout, opts.lang, p.title, brand, p.note
+            )
+        )
     else:
         parts.append(f'{brand}<h1 class="doc-h1">{html.escape(p.title)}</h1>')
     if p.toc:
@@ -414,8 +505,14 @@ def render_html(p: Prepared) -> str:
             f"<div>{labels['date']} ........ / ........ / ........</div></div>"
             for role in p.signoff
         )
-        parts.append(f'<section class="signoff">{boxes}</section>')
-    fonts = ""
+        signatures = f'<section class="signoff">{boxes}</section>'
+        if opts.layout == "contract":
+            # The last sentence and the signatures never stand on different pages.
+            last = html_block(p.body[-1], p, state)
+            parts[-1] = body.removesuffix(last)
+            signatures = f'<div class="closing">{last}{signatures}</div>'
+        parts.append(signatures)
+    fonts = opts.kit.font_css() if opts.kit else ""
     if opts.font_dir:
         for weight, name in ((400, "Sarabun-Regular.ttf"), (700, "Sarabun-Bold.ttf")):
             font = opts.font_dir / name
@@ -427,18 +524,24 @@ def render_html(p: Prepared) -> str:
         if opts.layout in COVER_TYPES
         else "@page:first{@top-left{content:none}@top-right{content:none}}"
     )
-    muted = "font-family:" + FONT_STACK + ";font-size:8pt;color:#8a8984"
+    muted = "font-family:" + opts.font_stack() + ";font-size:8pt;color:#8a8984"
+    head_logo = logo_header_css(opts.logo) if opts.logo else ""
+    # Without this the first page of a cover layout would still paint the logo.
+    first = first.replace(
+        "@top-left{content:none}", "@top-left{content:none;background:none}"
+    )
     css = f"""{fonts}
 @page{{size:{size};margin:20mm 20mm 20mm;
- @top-left{{content:'{_css_str(p.short_title)}';{muted}}}
+ @top-left{{content:'{_css_str(p.short_title)}';{muted};{head_logo}}}
  @top-right{{content:'{_css_str(p.header_right)}';{muted}}}
  @bottom-left{{content:'{_css_str(opts.footer)}';{muted}}}
  @bottom-right{{content:'{labels["page"]} ' counter(page) ' / ' counter(pages);{muted}}}}}
 {first}
-:root{{--ink:#1f1f1d;--muted:#5d5c58;--brand:{color};--brand-soft:{_soft(color)};--line:#d9dce2}}
-body{{font-family:{FONT_STACK};font-size:11pt;line-height:1.65;color:var(--ink);background:#fff;margin:0}}
+:root{{--ink:#1f1f1d;--muted:#5d5c58;--brand:{color};--accent:{opts.accent or color};--brand-soft:{_soft(color)};--line:#d9dce2}}
+body{{font-family:{opts.font_stack()};font-size:11pt;line-height:1.65;color:var(--ink);background:#fff;margin:0}}
 p,li{{orphans:3;widows:3}}
-h1.doc-h1{{font-size:20pt;color:var(--brand);margin:0 0 12px;border-bottom:3px solid var(--brand);padding-bottom:6px}}
+h1,h2,h3,h4{{font-family:{opts.font_stack("heading")}}}
+h1.doc-h1{{font-size:20pt;color:var(--brand);margin:0 0 12px;border-bottom:3px solid var(--accent);padding-bottom:6px}}
 h2{{font-size:15.5pt;color:var(--brand);margin:26px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--line);break-after:avoid}}
 h3{{font-size:12.5pt;margin:18px 0 6px;break-after:avoid}}
 h4{{font-size:11.5pt;color:var(--muted);margin:14px 0 4px;break-after:avoid}}
@@ -462,8 +565,8 @@ hr{{border:none;border-top:1px solid var(--line);margin:18px 0}}
 .pb{{break-after:page}}
 .missing{{color:#a33}}
 .cover{{break-after:page}}
-.band{{height:5mm;background:var(--brand);margin-bottom:58mm}}
-.brand{{color:var(--brand);font-weight:700;letter-spacing:3px;font-size:11pt}}
+.band{{height:5mm;background:var(--accent);margin-bottom:58mm}}
+.brand{{color:var(--brand);font-weight:700;letter-spacing:{brand_spacing(opts.brand)}px;font-size:11pt}}
 .sub{{color:var(--muted);font-size:10.5pt;margin-top:4px;max-width:140mm}}
 .ct{{font-size:26pt;line-height:1.3;color:var(--ink);margin:14px 0 26px}}
 .meta{{width:auto;min-width:95mm;font-size:10.5pt}} .meta th{{width:36mm;background:var(--brand-soft);color:var(--ink);border-color:var(--line);text-align:left}}
@@ -477,12 +580,15 @@ hr{{border:none;border-top:1px solid var(--line);margin:18px 0}}
 .signoff{{display:grid;grid-template-columns:1fr 1fr;gap:8mm 12mm;margin-top:16px;break-inside:avoid}}
 .sig div{{margin:4px 0}} .sig .line{{margin-top:10mm}} .sig .role{{font-weight:700}}
 a{{color:var(--brand)}}
-"""
+.logo{{display:block;height:auto;width:auto;max-height:20mm;max-width:70mm;margin-bottom:10px}}
+{doc_charts.CSS}{doc_business.CSS}"""
     mermaid = ""
     if state["mermaid"]:
         mermaid = (
             '<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>'
-            '<script>mermaid.initialize({startOnLoad:true,theme:"base",fontFamily:"Sarabun",'
+            '<script>mermaid.initialize({startOnLoad:true,theme:"base",fontFamily:"'
+            + opts.font_stack()
+            + '",'
             'themeVariables:{primaryColor:"#eef2f7",primaryBorderColor:"'
             + color
             + '",lineColor:"#52514e"}});</script>'
@@ -589,29 +695,18 @@ def x(text: str) -> str:
     return html.escape(text, quote=True)
 
 
-def image_size(data: bytes) -> tuple[int, int] | None:
-    if data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) >= 24:
-        width, height = struct.unpack(">II", data[16:24])
-        return int(width), int(height)
-    if data[:2] == b"\xff\xd8":
-        i = 2
-        while i + 9 < len(data):
-            if data[i] != 0xFF:
-                i += 1
-                continue
-            marker = data[i + 1]
-            length = struct.unpack(">H", data[i + 2 : i + 4])[0]
-            if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
-                height, width = struct.unpack(">HH", data[i + 5 : i + 9])
-                return int(width), int(height)
-            i += 2 + length
-    return None
-
-
 class DocxWriter:
     def __init__(self, p: Prepared) -> None:
         self.p = p
-        self.font = "Sarabun"
+        kit = p.opts.kit
+        # Word takes one font for Latin and one for Thai: the ends of the stack.
+        self.fonts = (
+            (kit.body[0], kit.body[-1]) if kit and kit.body else ("Sarabun",) * 2
+        )
+        self.heads = (
+            (kit.heading[0], kit.heading[-1]) if kit and kit.heading else self.fonts
+        )
+        self.font = self.fonts[1]
         self.color = p.opts.color.lstrip("#").upper()
         self.soft = _soft(p.opts.color).lstrip("#").upper()
         self.rels: list[tuple[str, str, str, bool]] = []  # id, type, target, external
@@ -669,8 +764,17 @@ class DocxWriter:
             for j, chunk in enumerate(line.split("\t")):
                 if j:
                     pieces.append("<w:tab/>")
-                if chunk:
-                    pieces.append(f'<w:t xml:space="preserve">{x(chunk)}</w:t>')
+                # A bracket in a finished document is text, not a field to fill in.
+                # On its own in the run it looks the same, and read_docx() can tell.
+                final = (
+                    self.p.opts.check_type != "template" and not self.p.opts.fields_left
+                )
+                parts = re.split(r"(\[)", chunk) if final else [chunk]
+                pieces += [
+                    f'<w:t xml:space="preserve">{x(part)}</w:t>'
+                    for part in parts
+                    if part or chunk == "["  # never alone, so it can be told apart
+                ]
         return f"<w:r>{rpr}{''.join(pieces)}</w:r>"
 
     def spans(self, spans: list[Span], **base: object) -> str:
@@ -820,20 +924,36 @@ class DocxWriter:
                 self.run(f"[{label}: {block.alt or block.src}]", italic=True), "Caption"
             )
         ext = "png" if data[:4] == b"\x89PNG" else "jpeg"
+        max_h = round((self.page_h - 2 * MARGIN) * EMU_PER_TWIP * 0.8)
+        drawing = self.drawing(
+            data, ext, size, block.alt, self.text_w * EMU_PER_TWIP, max_h
+        )
+        out = self.para(drawing, "Figure")
+        if block.alt:
+            out += self.para(self.run(block.alt), "Caption")
+        return out
+
+    def drawing(
+        self,
+        data: bytes,
+        ext: str,
+        size: tuple[int, int],
+        alt: str,
+        max_w: int,
+        max_h: int,
+    ) -> str:
         name = f"image{len(self.media) + 1}.{ext}"
         self.media.append((name, data))
         rid = self.rel(f"{REL}/image", f"media/{name}")
-        max_w = self.text_w * EMU_PER_TWIP
         cx, cy = size[0] * 9525, size[1] * 9525
         if cx > max_w:
             cx, cy = max_w, round(cy * max_w / cx)
-        max_h = round((self.page_h - 2 * MARGIN) * EMU_PER_TWIP * 0.8)
         if cy > max_h:
             cx, cy = round(cx * max_h / cy), max_h
         pid = self.uid()
-        drawing = (
+        return (
             f'<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
-            f'<wp:extent cx="{cx}" cy="{cy}"/><wp:docPr id="{pid}" name="Picture {pid}" descr="{x(block.alt)}"/>'
+            f'<wp:extent cx="{cx}" cy="{cy}"/><wp:docPr id="{pid}" name="Picture {pid}" descr="{x(alt)}"/>'
             '<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
             '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
             f'<pic:pic><pic:nvPicPr><pic:cNvPr id="{pid}" name="{name}"/><pic:cNvPicPr/></pic:nvPicPr>'
@@ -842,20 +962,43 @@ class DocxWriter:
             '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>'
             "</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"
         )
-        out = self.para(drawing, "Figure")
-        if block.alt:
-            out += self.para(self.run(block.alt), "Caption")
-        return out
+
+    def logo(self) -> str:
+        """The logo above the brand line; Word cannot take the SVG, so that one is left out."""
+        path = self.p.opts.logo_docx or self.p.opts.logo
+        if not path or path.suffix.lower() == ".svg":
+            return ""
+        data = path.read_bytes()
+        size = image_size(data)
+        if not size:
+            return ""
+        ext = "png" if data[:4] == b"\x89PNG" else "jpeg"
+        mm = 36000  # EMU
+        return self.para(
+            self.drawing(data, ext, size, self.p.opts.brand or "logo", 70 * mm, 20 * mm)
+        )
 
     def block(self, block: Block) -> str:
         if isinstance(block, Heading):
             return self.heading(block)
         if isinstance(block, Paragraph):
-            return self.para(self.spans(block.spans))
+            # The signatures must not stand on a page without the contract's words.
+            last = self.p.signoff and block is self.p.body[-1]
+            return self.para(
+                self.spans(block.spans), "", "<w:keepNext/>" if last else ""
+            )
         if isinstance(block, ListBlock):
             return self.list_block(block)
         if isinstance(block, Table):
             return self.table(block)
+        if isinstance(block, (Kpi, Chart)):
+            return "".join(
+                self.block(b) for b in doc_charts.as_blocks(block, self.p.labels)
+            )
+        if isinstance(block, Items):
+            table, said = doc_business.items_table(block, self.p.opts.lang)
+            words = self.para(self.run(said), "", '<w:jc w:val="right"/>')
+            return self.table(table) + (words if said else "")
         if isinstance(block, Quote):
             return "".join(
                 self.para(self.spans(par), "Quote") for par in block.paragraphs
@@ -863,7 +1006,7 @@ class DocxWriter:
         if isinstance(block, Code):
             if block.lang == "mermaid":
                 return self.para(
-                    self.run(f"[{self.p.labels['diagram']}]", italic=True), "Caption"
+                    self.run(f"({self.p.labels['diagram']})", italic=True), "Caption"
                 )
             return self.para(self.run(block.text, code=False), "Code")
         if isinstance(block, Image):
@@ -920,7 +1063,8 @@ class DocxWriter:
         p, opts = self.p, self.p.opts
         out = []
         if opts.layout in COVER_TYPES:
-            band = f'<w:shd w:val="clear" w:color="auto" w:fill="{self.color}"/>'
+            accent = (opts.accent or opts.color).lstrip("#").upper()
+            band = f'<w:shd w:val="clear" w:color="auto" w:fill="{accent}"/>'
             out.append(
                 self.para(
                     self.run(" ", size=14),
@@ -929,10 +1073,16 @@ class DocxWriter:
                 )
             )
             out.append(self.para("", "", '<w:spacing w:before="2600" w:after="0"/>'))
+            out.append(self.logo())
             if opts.brand:
                 out.append(
                     self.para(
-                        self.run(opts.brand, bold=True, color=self.color, spacing=40),
+                        self.run(
+                            opts.brand,
+                            bold=True,
+                            color=self.color,
+                            spacing=brand_spacing(opts.brand) * 13,
+                        ),
                         "CoverBrand",
                     )
                 )
@@ -958,10 +1108,16 @@ class DocxWriter:
                 )
             out.append(self.page_break())
         elif opts.layout in MEMO_TYPES:
+            out.append(self.logo())
             if opts.brand:
                 out.append(
                     self.para(
-                        self.run(opts.brand, bold=True, color=self.color, spacing=40),
+                        self.run(
+                            opts.brand,
+                            bold=True,
+                            color=self.color,
+                            spacing=brand_spacing(opts.brand) * 13,
+                        ),
                         "CoverBrand",
                     )
                 )
@@ -970,14 +1126,23 @@ class DocxWriter:
                 out.append(self.kv_table(p.memo_rows, 1500, self.text_w - 1500, False))
             out.append(self.para("", "Rule"))
         else:
+            business = opts.layout in doc_business.TYPES
+            out.append(self.logo())
             if opts.brand:
                 out.append(
                     self.para(
-                        self.run(opts.brand, bold=True, color=self.color, spacing=40),
+                        self.run(
+                            opts.brand,
+                            bold=True,
+                            color=self.color,
+                            spacing=brand_spacing(opts.brand) * 13,
+                        ),
                         "CoverBrand",
                     )
                 )
             out.append(self.para(self.run(p.title), "Title"))
+            if business:
+                out.append(self.business_head())
         if p.toc:
             out.append(self.para(self.run(p.labels["contents"]), "TOCHeading"))
             for index, heading in enumerate(p.toc):
@@ -1001,6 +1166,25 @@ class DocxWriter:
                     self.para(begin + link + end, f"TOC{p.section_level(heading)}")
                 )
             out.append(self.page_break())
+        return "".join(out)
+
+    def business_head(self) -> str:
+        """Number, dates and the two sides of an invoice or a contract."""
+        p, layout, lang = self.p, self.p.opts.layout, self.p.opts.lang
+        out = []
+        subtitle = p.doc.meta_str("subtitle", "description")
+        if subtitle:
+            out.append(self.para(self.run(subtitle), "Subtitle"))
+        rows = doc_business.head_rows(p.doc, layout, lang)
+        if rows:
+            out.append(self.kv_table(rows, 2100, self.text_w - 2100, False))
+        if p.note:
+            out.append(self.para(self.run(p.note, bold=True, color="B42318")))
+        for label, lines in doc_business.parties(p.doc, layout, lang):
+            out.append(self.para("", "Spacer"))
+            sides = [(label, lines[0]), *(("", line) for line in lines[1:])]
+            out.append(self.kv_table(sides, 2100, self.text_w - 2100, False))
+        out.append(self.para("", "Rule"))
         return "".join(out)
 
     def signoff(self) -> str:
@@ -1034,15 +1218,18 @@ class DocxWriter:
                         )
                     )
                 cells += f'<w:tc><w:tcPr><w:tcW w:w="{half}" w:type="dxa"/></w:tcPr>{content or self.para("", "TableText")}</w:tc>'
+            if i + 2 < len(roles):  # all signatures on one page
+                name = '<w:pStyle w:val="TableText"/>'
+                cells = cells.replace(name, name + "<w:keepNext/>")
             rows += f"<w:tr><w:trPr><w:cantSplit/></w:trPr>{cells}</w:tr>"
         nil = "".join(
             f'<w:{s} w:val="nil"/>'
             for s in ("top", "left", "bottom", "right", "insideH", "insideV")
         )
         return (
-            self.para("", "Spacer")
+            self.para("", "Spacer", "<w:keepNext/>")
             + f'<w:tbl><w:tblPr><w:tblW w:w="{half * 2}" w:type="dxa"/><w:tblBorders>{nil}</w:tblBorders>'
-            '<w:tblLayout w:type="fixed"/></w:tblPr>'
+            f'<w:tblLayout w:type="fixed"/><w:tblCaption w:val="{check_writing.SIGNATURES}"/></w:tblPr>'
             f'<w:tblGrid><w:gridCol w:w="{half}"/><w:gridCol w:w="{half}"/></w:tblGrid>{rows}</w:tbl>'
             + self.para("", "Spacer")
         )
@@ -1078,8 +1265,15 @@ class DocxWriter:
         return f'<w:tabs><w:tab w:val="right" w:pos="{self.text_w}"/></w:tabs>'
 
     def styles_xml(self) -> str:
-        f = self.font
-        fonts = f'<w:rFonts w:ascii="{f}" w:hAnsi="{f}" w:cs="{f}" w:eastAsia="{f}"/>'
+
+        def rfonts(pair: tuple[str, ...]) -> str:
+            latin, thai = pair
+            return (
+                f'<w:rFonts w:ascii="{latin}" w:hAnsi="{latin}" '
+                f'w:cs="{thai}" w:eastAsia="{thai}"/>'
+            )
+
+        fonts, heads = rfonts(self.fonts), rfonts(self.heads)
 
         def style(
             sid: str,
@@ -1131,7 +1325,7 @@ class DocxWriter:
                 "Title",
                 "Title",
                 '<w:keepNext/><w:spacing w:before="0" w:after="200"/>',
-                f'<w:b/><w:bCs/><w:color w:val="{c}"/><w:sz w:val="40"/><w:szCs w:val="40"/>',
+                f'{heads}<w:b/><w:bCs/><w:color w:val="{c}"/><w:sz w:val="40"/><w:szCs w:val="40"/>',
                 extra="<w:qFormat/>",
             ),
             style(
@@ -1148,21 +1342,21 @@ class DocxWriter:
                 "Heading1",
                 "heading 1",
                 f'<w:keepNext/><w:keepLines/>{heading_border}<w:spacing w:before="400" w:after="120"/><w:outlineLvl w:val="0"/>',
-                f'<w:b/><w:bCs/><w:color w:val="{c}"/><w:sz w:val="31"/><w:szCs w:val="31"/>',
+                f'{heads}<w:b/><w:bCs/><w:color w:val="{c}"/><w:sz w:val="31"/><w:szCs w:val="31"/>',
                 extra='<w:next w:val="Normal"/><w:qFormat/>',
             ),
             style(
                 "Heading2",
                 "heading 2",
                 '<w:keepNext/><w:keepLines/><w:spacing w:before="280" w:after="80"/><w:outlineLvl w:val="1"/>',
-                '<w:b/><w:bCs/><w:sz w:val="25"/><w:szCs w:val="25"/>',
+                f'{heads}<w:b/><w:bCs/><w:sz w:val="25"/><w:szCs w:val="25"/>',
                 extra='<w:next w:val="Normal"/><w:qFormat/>',
             ),
             style(
                 "Heading3",
                 "heading 3",
                 '<w:keepNext/><w:keepLines/><w:spacing w:before="200" w:after="60"/><w:outlineLvl w:val="2"/>',
-                '<w:b/><w:bCs/><w:color w:val="5D5C58"/><w:sz w:val="23"/><w:szCs w:val="23"/>',
+                f'{heads}<w:b/><w:bCs/><w:color w:val="5D5C58"/><w:sz w:val="23"/><w:szCs w:val="23"/>',
                 extra='<w:next w:val="Normal"/><w:qFormat/>',
             ),
             style(
@@ -1180,7 +1374,7 @@ class DocxWriter:
                 "Code",
                 "Code",
                 '<w:shd w:val="clear" w:color="auto" w:fill="F4F5F7"/><w:spacing w:after="160" w:line="240" w:lineRule="auto"/>',
-                f'<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:cs="{f}" w:eastAsia="{f}"/><w:sz w:val="17"/><w:szCs w:val="17"/>',
+                f'<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:cs="{self.font}" w:eastAsia="{self.font}"/><w:sz w:val="17"/><w:szCs w:val="17"/>',
             ),
             style(
                 "TableText",
@@ -1215,7 +1409,7 @@ class DocxWriter:
                 "TOCHeading",
                 "TOC Heading",
                 '<w:spacing w:before="0" w:after="240"/>',
-                f'<w:b/><w:bCs/><w:color w:val="{c}"/><w:sz w:val="31"/><w:szCs w:val="31"/>',
+                f'{heads}<w:b/><w:bCs/><w:color w:val="{c}"/><w:sz w:val="31"/><w:szCs w:val="31"/>',
             ),
             style(
                 "TOC1",
@@ -1420,20 +1614,63 @@ def write_docx(p: Prepared, out: Path) -> None:
 
 def build_options(doc: Document, args: argparse.Namespace, source: Path) -> Options:
     layout, check_type = resolve_types(doc, args.doc_type)
-    color = args.color or doc.meta_str("color") or DEFAULT_COLOR
+    brand = args.brand if args.brand is not None else doc.meta_str("brand")
+    kit = brand_kit.find(brand)
+    color = args.color or doc.meta_str("color") or (kit.color if kit else DEFAULT_COLOR)
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
         raise ValueError(f"color must look like #1f4e79, got {color!r}")
-    brand = args.brand if args.brand is not None else doc.meta_str("brand")
+    # A colour chosen for this document also replaces the kit's decoration colour.
+    accent = kit.accent if kit and color == kit.color else color
+    if kit:
+        brand = kit.name
     footer = (
-        args.footer if args.footer is not None else (doc.meta_str("footer") or brand)
+        args.footer
+        if args.footer is not None
+        else (doc.meta_str("footer") or (kit.footer if kit else brand))
     )
     lang = doc.meta_str("lang", "language").lower()[:2]
     if lang not in LABELS:
         lang = language(doc.title + "\n" + block_text(doc.blocks))
     font_dir = Path(args.font_dir) if args.font_dir else None
-    return Options(
-        layout, check_type, brand, color.lower(), footer, lang, font_dir, source.parent
+    logo = (
+        find_logo(args.logo, Path.cwd())
+        if args.logo
+        else find_logo(doc.meta_str("logo"), source.resolve().parent)
     )
+    logo_docx = None
+    if kit and not logo and kit.logo:
+        logo = find_logo(str(kit.logo), Path.cwd())
+        logo_docx = kit.logo_docx
+    return Options(
+        layout,
+        check_type,
+        brand,
+        color.lower(),
+        footer,
+        lang,
+        font_dir,
+        source.parent,
+        logo,
+        kit,
+        logo_docx,
+        accent.lower(),
+    )
+
+
+def check_visual_words(doc: Document, report: check_writing.Report, kind: str) -> None:
+    """The writing checker skips fenced blocks; look for leftovers in cards and charts."""
+    text = "\n".join(
+        doc_charts.words(b) for b in doc.blocks if isinstance(b, (Kpi, Chart))
+    )
+    found: list[check_writing.Finding] = []
+    check_writing.check_ready(check_writing.split_lines(text), found, kind)
+    for finding in found:
+        finding.line = 0
+    if found:
+        report.findings[:0] = found
+        report.verdict = "revise"
+        lost = len(found) * check_writing.SEVERITY_WEIGHT["high"]
+        report.score = max(0, report.score - lost)
 
 
 def export(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
@@ -1445,9 +1682,22 @@ def export(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
         "source": str(source),
         "layout": opts.layout,
         "language": opts.lang,
+        "brand_kit": opts.kit.id if opts.kit else None,
         "outputs": [],
     }
+    pictures: list[Image] = []
+    if opts.layout in doc_business.TYPES:
+        doc_business.validate(
+            doc, doc.blocks, opts.layout, opts.lang, opts.check_type == "template"
+        )
+        if opts.check_type != "template":
+            pictures = [block for block in doc.blocks if isinstance(block, Image)]
+        for block in pictures:
+            path = image_path(block, source.parent)
+            if not path or not path.stat().st_size:
+                raise ValueError(f"picture not found or empty: {block.src}")
     report = check_writing.check_text(text, opts.check_type, str(source))
+    check_visual_words(doc, report, opts.check_type)
     result["check"] = {
         "type": opts.check_type,
         "score": report.score,
@@ -1460,6 +1710,7 @@ def export(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
     if high and not args.force:
         result["blocked"] = True
         return 1, result
+    opts.fields_left = any(f.rule == "placeholder" for f in high)
     prepared = prepare(doc, opts)
     out_dir = Path(args.out) if args.out else source.parent
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -1470,6 +1721,10 @@ def export(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
         target = out_dir / f"{stem}.{fmt}"
         try:
             if fmt == "docx":
+                for block in pictures:
+                    path = image_path(block, source.parent)
+                    if not path or not image_size(path.read_bytes()):
+                        raise RuntimeError(f"Word needs a PNG or JPEG: {block.src}")
                 write_docx(prepared, target)
                 recheck = check_writing.check_text(
                     check_writing.read_docx(target), opts.check_type, str(target)
@@ -1489,12 +1744,22 @@ def export(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
                 pages = write_pdf(
                     page, target, "mermaid" in page and 'class="mermaid"' in page
                 )
+                layout = check_pdf.check_export(
+                    page,
+                    target,
+                    find_chrome() or "",
+                    257 if prepared.landscape else 170,
+                    args.check_links,
+                )
+                if layout.blocking and code == 0:
+                    code = 4
                 outputs.append(
                     {
                         "format": "pdf",
                         "path": str(target),
                         "bytes": target.stat().st_size,
                         "pages": pages,
+                        "layout": layout.as_dict(),
                     }
                 )
             elif fmt == "html":
@@ -1529,7 +1794,18 @@ def main(argv: list[str] | None = None) -> int:
         choices=LAYOUT_TYPES,
         help="layout; default from frontmatter doc_type/type",
     )
-    parser.add_argument("--brand", help="brand line on the cover and footer")
+    parser.add_argument(
+        "--brand",
+        help="brand kit (see brand_kit.py), or a plain brand line for the cover and footer",
+    )
+    parser.add_argument(
+        "--logo", help="PNG, JPEG or SVG logo for the cover and the page header"
+    )
+    parser.add_argument(
+        "--check-links",
+        action="store_true",
+        help="also open every web link in the PDF to see that it answers",
+    )
     parser.add_argument("--color", help="brand colour, e.g. #1f4e79")
     parser.add_argument("--footer", help="footer text (default: the brand)")
     parser.add_argument(
@@ -1557,6 +1833,8 @@ def main(argv: list[str] | None = None) -> int:
     if result.get("blocked"):
         print("\nยังไม่ส่งออก: แก้จุด [ต้องแก้] ก่อน หรือใส่ --force ถ้าตั้งใจส่งทั้งที่ยังมีจุดนี้")
         return code
+    if result["brand_kit"]:
+        print(f"\nชุดแบรนด์: {result['brand_kit']}")
     outputs = result["outputs"]
     assert isinstance(outputs, list)
     for item in outputs:
@@ -1567,6 +1845,8 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 f"\n{item['format']}: {item['path']} ({round(int(item['bytes']) / 1024)} KB{extra})"
             )
+            if "layout" in item:
+                print(check_pdf.render_text(item["layout"]))
     return code
 
 

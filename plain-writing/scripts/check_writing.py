@@ -35,10 +35,31 @@ DOC_TYPES = (
     "email",
     "status",
     "post",
+    "invoice",
+    "contract",
+    "case-study",
     "template",
 )
-OUTWARD_TYPES = {"report", "proposal", "memo", "email", "status", "post"}
+OUTWARD_TYPES = {
+    "report",
+    "proposal",
+    "memo",
+    "email",
+    "status",
+    "post",
+    "invoice",
+    "case-study",
+}
 
+FIELD_TYPES = ("invoice", "contract", "case-study")
+# A [field] to fill in. [x] is a ticked box, [1] a source, [words](link) a link and
+# \[words\] plain text.
+FIELD = re.compile(
+    r"(?<!\\)\[(?!(?:[ xX]|\d{1,3})\])[^\]\n]+\](?!\()"
+    r"|(?<![A-Za-z/_-])(?:TODO|TBD)(?![A-Za-z_-]|\.\w)|\{\{[^}\n]+\}\}"
+)
+# \[words\] are meant to stand there.
+ESCAPED = re.compile(r"\\\[[^\]\n]*\]")
 THAI_CHAR = re.compile(r"[฀-๿]")
 LATIN_WORD = re.compile(r"[A-Za-z][A-Za-z'\u2019-]*")
 EMOJI = re.compile("[\U0001f300-\U0001faff☀-➿⭐✅❌]")
@@ -417,6 +438,35 @@ SHAPES: dict[str, dict[str, list[str]]] = {
             "ต้องการความช่วยเหลือ",
         ],
     },
+    "contract": {
+        "scope": ["scope", "services", "ขอบเขต"],
+        "payment": ["fee", "payment", "ค่าบริการ", "ค่าจ้าง", "ชำระ"],
+        "acceptance": ["acceptance", "ตรวจรับ"],
+        "ownership": ["intellectual property", "ownership", "ทรัพย์สินทางปัญญา", "ลิขสิทธิ์"],
+        "confidentiality": ["confidential", "ความลับ"],
+        "liability": ["liability", "ความรับผิด"],
+        "termination": ["termination", "ending", "ยกเลิก", "เลิกสัญญา"],
+        "law": ["law", "jurisdiction", "dispute", "ข้อพิพาท", "กฎหมาย"],
+    },
+    "case-study": {
+        "problem": ["problem", "challenge", "before", "ปัญหา", "โจทย์", "ก่อนเริ่ม"],
+        "work": ["what we did", "solution", "work", "สิ่งที่ทำ", "วิธีแก้", "วิธีทำ"],
+        "result": ["result", "outcome", "ผล"],
+        "evidence": [
+            "sources",
+            "source of",
+            "data source",
+            "numbers come from",
+            "evidence",
+            "measured",
+            "references",
+            "ที่มา",
+            "แหล่ง",
+            "อ้างอิง",
+            "หลักฐาน",
+            "วัดจาก",
+        ],
+    },
 }
 # Length limits in "units" (English words + Thai characters / 4).
 MAX_UNITS = {"memo": 600, "email": 250, "status": 400, "post": 450}
@@ -426,24 +476,70 @@ NO_HEADINGS = {"email", "post"}
 # --- Reading ---------------------------------------------------------------
 
 
+CODE_LOOK = ("Courier New", "EEF1F5")
+
+
+SIGNATURES = "signatures"  # the name of the signature table in a Word file
+
+
 def read_docx(path: Path) -> str:
     ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
     with zipfile.ZipFile(path) as archive:
         root = ElementTree.fromstring(archive.read("word/document.xml"))
+        links = "word/_rels/document.xml.rels"
+        kept = archive.read(links) if links in archive.namelist() else b"<none/>"
+    targets = [node.get("Target", "") for node in ElementTree.fromstring(kept)]
     out: list[str] = []
+    boxes: list[str] = []
+    empty_tables = {  # nothing under the column names
+        para
+        for table in root.iter(f"{{{ns['w']}}}tbl")
+        if table.find("w:tr/w:trPr/w:tblHeader", ns) is not None
+        and not any(
+            row.find(".//w:drawing", ns) is not None
+            or "".join(node.text or "" for node in row.iter(f"{{{ns['w']}}}t")).strip()
+            for row in table.findall("w:tr", ns)[1:]
+        )
+        for para in table.iter(f"{{{ns['w']}}}p")
+    }
+    signed = {
+        para
+        for table in root.iter(f"{{{ns['w']}}}tbl")
+        for name in table.findall("w:tblPr/w:tblCaption", ns)
+        if name.get(f"{{{ns['w']}}}val") == SIGNATURES
+        for para in table.iter(f"{{{ns['w']}}}p")
+    }
     for para in root.iter(f"{{{ns['w']}}}p"):
-        text = "".join(node.text or "" for node in para.iter(f"{{{ns['w']}}}t"))
+        text = ""
+        for run in para.iter(f"{{{ns['w']}}}r"):
+            texts = [node.text or "" for node in run.iter(f"{{{ns['w']}}}t")]
+            if len(texts) > 1:  # export_doc.py sets a real bracket apart
+                texts = ["\\[" if part == "[" else part for part in texts]
+            words = "".join(texts)
+            font = run.find("w:rPr/w:rFonts", ns)
+            name = font.get(f"{{{ns['w']}}}ascii", "") if font is not None else ""
+            fill = run.find("w:rPr/w:shd", ns)
+            shade = fill.get(f"{{{ns['w']}}}fill", "") if fill is not None else ""
+            code = (name, shade) == CODE_LOOK  # how export_doc.py writes `code`
+            text += f"`{words}`" if words and code else words
+        if not text and para.find(".//w:drawing", ns) is not None:
+            text = "![](picture)"  # a section may hold a picture alone
         style = para.find("w:pPr/w:pStyle", ns)
         style_id = style.get(f"{{{ns['w']}}}val", "") if style is not None else ""
         level = re.match(r"(?i)(heading|หัวเรื่อง)\s*(\d)", style_id)
-        if style_id.lower() == "title":
+        if style_id.lower() == "code":
+            text = f"```\n{text}\n```"
+        elif style_id.lower() == "title":
             text = f"# {text}"
         elif level:
             text = f"{'#' * (int(level.group(2)) + 1)} {text}"
         elif para.find("w:pPr/w:numPr", ns) is not None:
             text = f"- {text}"
-        out.append(text)
-    return "\n".join(out)
+        (boxes if para in signed | empty_tables else out).append(text)
+    # An address nobody sees, a box to sign in and bare column names may still have a [field] in them. They
+    # stand first, so they are not the words of a section.
+    aside = [line for line in targets + boxes if FIELD.search(ESCAPED.sub("", line))]
+    return "\n".join([*aside, *out])
 
 
 def read_input(source: str) -> str:
@@ -453,6 +549,17 @@ def read_input(source: str) -> str:
     if path.suffix.lower() == ".docx":
         return read_docx(path)
     return path.read_text(encoding="utf-8")
+
+
+def _fence(fence: str, line: str) -> tuple[str, bool]:
+    """The open code fence after this line, and whether the line is a fence itself."""
+    mark = re.fullmatch(r"\s*(`{3,}(?=[^`]*$)|~{3,})(.*)", line)
+    if not mark:
+        return fence, False
+    if not fence:
+        return mark.group(1), True
+    closes = mark.group(1).startswith(fence) and not mark.group(2).strip()
+    return ("", True) if closes else (fence, False)
 
 
 def split_lines(text: str) -> list[Line]:
@@ -465,14 +572,12 @@ def split_lines(text: str) -> list[Line]:
             if raw[i].strip() == "---":
                 start = i + 1
                 break
-    in_code = in_comment = False
+    in_code, in_comment = "", False
     for index in range(start, len(raw)):
         line = raw[index]
         stripped = line.strip()
-        if stripped.startswith(("```", "~~~")):
-            in_code = not in_code
-            continue
-        if in_code:
+        in_code, marker = _fence(in_code, line)
+        if in_code or marker:
             continue
         if "<!--" in stripped and "-->" not in stripped:
             in_comment = True
@@ -759,6 +864,47 @@ def check_english(
             )
 
 
+def _names(keys: list[str], heading: str) -> bool:
+    """English keys are whole words: "Feedback" is not a fee, "Spending" not an ending."""
+    return any(
+        re.search(rf"(?<![a-z]){re.escape(key)}(?:e?s|ity)?(?![a-z])", heading)
+        if key.isascii()
+        else key in heading
+        for key in keys
+    )
+
+
+def _section_name(heading: str) -> str:
+    # "Source and dates" says where the numbers come from; "Source code" does not.
+    alone = r"(?<![\w-])source(?![\w-]|\s+(?:code|files?|repo\w*|control|tree|language|materials?)\b)"
+    name = re.sub(r"resources?|open[- ]source|[*_`]", "", heading.lower())
+    return re.sub(alone, "sources", name)
+
+
+def _sections_missing(headings: list[Line], shape: dict[str, list[str]]) -> list[str]:
+    """Sections left over when every heading stands for one section only."""
+    names = [_section_name(h.text) for h in headings]
+    fits = {
+        group: [i for i, name in enumerate(names) if _names(keys, name)]
+        for group, keys in shape.items()
+    }
+    taken: dict[int, str] = {}
+
+    def place(group: str, seen: set[int]) -> bool:
+        for i in fits[group]:
+            if i not in seen:
+                seen.add(i)
+                if i not in taken or place(taken[i], seen):
+                    taken[i] = group
+                    return True
+        return False
+
+    title = [i for i, h in enumerate(headings) if h.level == 1]
+    if len(title) == 1:
+        fits = {group: [i for i in at if i != title[0]] for group, at in fits.items()}
+    return [group for group in shape if not place(group, set())]
+
+
 def check_shape(lines: list[Line], findings: list[Finding], doc_type: str) -> None:
     outward = doc_type in OUTWARD_TYPES
     headings = [line for line in lines if line.kind == "heading"]
@@ -874,12 +1020,19 @@ def check_shape(lines: list[Line], findings: list[Finding], doc_type: str) -> No
     if not shape:
         return
     found: dict[str, int] = {}
+    only_title = sum(1 for h in headings if h.level == 1) == 1
     for position, line in enumerate(headings):
-        title = line.text.lower()
+        if only_title and line.level == 1 and doc_type in ("contract", "case-study"):
+            continue  # the title names the document, it is not one of its sections
+        title = line.text.lower().strip()
         for group, keys in shape.items():
-            if group not in found and any(key in title for key in keys):
+            whole = doc_type == "contract"
+            here = _names(keys, title) if whole else any(k in title for k in keys)
+            if group not in found and here:
                 found[group] = position
     missing = [group for group in shape if group not in found]
+    if doc_type == "case-study":
+        missing = _sections_missing(headings, shape)
     if missing:
         names = ", ".join(missing)
         findings.append(
@@ -926,7 +1079,7 @@ def check_ready(lines: list[Line], findings: list[Finding], doc_type: str) -> No
         return
     count = 0
     for line in lines:
-        for match in PLACEHOLDER.finditer(line.text):
+        for match in PLACEHOLDER.finditer(ESCAPED.sub("", line.text)):
             if count < 10:
                 findings.append(
                     Finding(
@@ -947,6 +1100,140 @@ def check_ready(lines: list[Line], findings: list[Finding], doc_type: str) -> No
                 lines[-1].number,
                 f"รวมช่องว่างค้าง {count} จุด",
                 "ใส่ข้อมูลจริงให้ครบก่อนส่ง",
+            )
+        )
+
+
+TAG_OR_RULE = re.compile(
+    r"^\s*\d+[.)]\s*$|\[[ xX]\]|[-+*_|>\s]|</?[A-Za-z][\w-]*(?=[\s/>])[^>]*>"
+)
+
+
+def _own_words(fence: re.Match[str]) -> str:
+    ours = fence.group(2) in ("items", "kpi", "chart")
+    return fence.group(3) if ours else ""
+
+
+IN_CODE = re.compile(r"(?<!`)(`+)(?!`)([^\n]+?)(?<!`)\1(?!`)")
+
+
+# `PO [number]` asks for something; `deploy [options]` is a command.
+ASKED = re.compile(
+    r"(?i)(?<!\w)\[(?!\s*')[^\]\"]*(?:\b(?:number|no|name|date|amount|price|client|customer|address|phone"
+    r"|e-?mail|reference|month|year)\b|เลข|ชื่อ|วันที่|จำนวน|ราคา|ที่อยู่|ลูกค้า)[^\]\"]*\]"
+)
+
+
+def _field_in_code(span: re.Match[str]) -> str:
+    """`[x]` is a field somebody forgot, `a[x]` is code."""
+    field = re.fullmatch(r"\s*\[(?!\s*')[^\]\"{}]+\]\s*", span.group(2))
+    address = re.search(r"://|@|[-#]\[", span.group(2))  # or a number like PO-[number]
+    asked = ASKED.search(span.group(2))
+    return span.group(2) if field or address or asked else ""
+
+
+def _groups(heading: str, doc_type: str) -> set[str]:
+    shape = SHAPES.get(doc_type, {}) if doc_type in ("contract", "case-study") else {}
+    name = _section_name(heading)
+    return {group for group, keys in shape.items() if _names(keys, name)}
+
+
+def check_empty_sections(text: str, findings: list[Finding], doc_type: str) -> None:
+    """A heading with nothing under it; a card, chart or picture counts as something."""
+    if doc_type not in FIELD_TYPES:
+        return
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+    text = re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.DOTALL)
+    fence = ""
+    rows = False
+    heads: list[tuple[int, str, bool]] = []  # level, words, has something under it
+    for line in text.splitlines():
+        fence, marker = _fence(fence, line)
+        if marker:
+            continue  # the block counts by what is in it
+        heading = None if fence else re.match(r"\s{0,3}(#{1,4})\s+(.+)", line)
+        if heading:
+            heads.append((len(heading.group(1)), heading.group(2), False))
+            rows = False
+        elif not fence and re.match(r"\s*\|", line) and not rows:
+            rows = bool(re.fullmatch(r"[\s|:-]+", line))  # column names say nothing yet
+        elif heads and (line if fence else re.sub(TAG_OR_RULE, "", line)).strip():
+            heads[-1] = (*heads[-1][:2], True)
+    for i, (level, words, filled) in enumerate(heads):
+        end = i + 1
+        while end < len(heads) and heads[end][0] > level:
+            end += 1
+        apart = [_groups(head[1], doc_type) for head in heads[:i] + heads[end:]]
+        # In a contract no clause may stand in for another, wherever else it is.
+        elsewhere: set[str] = set() if doc_type == "contract" else set().union(*apart)
+        # A heading below fills this one, unless it is, or stands under, another section
+        # the type needs.
+        mine = _groups(words, doc_type)
+        other_section = 9
+        for deeper, name, has_words in heads[i + 1 : end]:
+            if deeper > other_section:
+                continue
+            other = _groups(name, doc_type)
+            if mine and other - elsewhere and not mine & other:
+                other_section = deeper
+            else:
+                other_section, filled = 9, filled or has_words
+        if not filled:
+            findings.append(
+                Finding(
+                    "empty-section",
+                    "high",
+                    1,
+                    "หัวข้อนี้ไม่มีเนื้อหา",
+                    "เขียนเนื้อหา หรือลบหัวข้อ",
+                    words[:70],
+                )
+            )
+
+
+def check_fields(text: str, findings: list[Finding], doc_type: str) -> None:
+    """Every [field] in a document that carries money or a promise, settings included."""
+    if doc_type not in FIELD_TYPES:
+        return
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+    # Code and diagrams use brackets of their own; cards, charts and bills do not.
+    text = re.sub(
+        r"(?ms)^\s*(```+|~~~+)(\w*)[^\n`]*\n(.*?)^\s*\1[`~]*\s*$", _own_words, text
+    )
+    # In a web address, filter[status]= is the name of a setting; its value is not.
+    text = re.sub(r"(?<=[?&])[\w-]+(?:\[[^\]\s]*\])+(?==)", "", text)
+    head = re.match(r"---\n.*?\n---\n", text, flags=re.DOTALL)
+    top = ""
+    if head:  # drop remarks, and the brackets that make a list
+        top = re.sub(r"(?m)^\s*#.*$", "", head.group(0))
+        top = re.sub(r"(?m)^([\w-]+\s*:\s*)\[(.*)\]\s*$", r"\1\2", top)
+        text = text[head.end() :]
+    # In a bill or a contract only a[x] is code; any other field in `code` is open.
+    strict = doc_type != "case-study"
+    text = top + re.sub(
+        IN_CODE,
+        lambda m: (
+            re.sub(r"\w\[[^\]]*\]", "", m.group(2)) if strict else _field_in_code(m)
+        ),
+        text,
+    )
+    # TODO in an address is a file or a status, and [2001:db8::1] a computer.
+    text = re.sub(r"(?<=://)\[[\da-fA-F]*:[\da-fA-F:.]*\]", "host", text)
+    text = re.sub(
+        r"https?://[^\s)>]+",
+        lambda url: re.sub(r"(?<!\[)(?:TODO|TBD)", "x", url.group()),
+        text,
+    )
+    left = FIELD.findall(ESCAPED.sub("", text))
+    if left:
+        findings.append(
+            Finding(
+                "placeholder",
+                "high",
+                1,
+                f"ยังมีช่องที่ไม่ได้กรอก {len(left)} ช่อง",
+                "กรอกข้อมูลจริงให้ครบ หรือลบบรรทัดที่ไม่ใช้ ถ้าเป็นข้อความจริงให้เขียน \\[ และ \\]",
+                ", ".join(left[:3])[:90],
             )
         )
 
@@ -973,6 +1260,10 @@ def check_text(text: str, doc_type: str = "generic", path: str = "-") -> Report:
         check_english(lines, findings, words, outward)
         check_shape(lines, findings, doc_type)
         check_ready(lines, findings, doc_type)
+    elif doc_type in ("contract", "case-study"):
+        check_shape(lines, findings, doc_type)  # settings alone: no section is there
+    check_fields(text, findings, doc_type)
+    check_empty_sections(text, findings, doc_type)
     findings.sort(key=lambda f: (-SEVERITY_ORDER[f.severity], f.line))
     penalty = sum(SEVERITY_WEIGHT[f.severity] for f in findings)
     size = max(1.0, units(joined) / 400)

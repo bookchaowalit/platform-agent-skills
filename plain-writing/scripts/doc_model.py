@@ -5,8 +5,8 @@ One model feeds both exporters in export_doc.py, so the DOCX and the PDF of a
 document always carry the same headings, lists and tables. Covers YAML
 frontmatter (flat keys and lists), ATX headings, paragraphs, nested bullet,
 numbered and task lists, pipe tables, block quotes, fenced code (mermaid
-kept as a diagram), images on their own line, rules and page breaks
-(<!-- pagebreak -->). Inline: bold, italic, code, links and line breaks.
+kept as a diagram, kpi and chart as number cards and charts, items as a bill), images on their
+own line, rules and page breaks (<!-- pagebreak -->). Inline: bold, italic, code, links and line breaks.
 Standard library only.
 """
 
@@ -81,6 +81,44 @@ class Code(Block):
 
 
 @dataclass
+class Card:
+    value: str
+    label: str
+    change: str = ""
+    tone: str = ""  # "good", "bad" or nothing
+
+
+@dataclass
+class Kpi(Block):
+    cards: list[Card]
+
+
+@dataclass
+class Chart(Block):
+    kind: str
+    title: str
+    table: Table
+    values: list[list[float | None]]
+    unit: str = ""
+    note: str = ""
+    compare: bool = False
+    mark_from: str = ""
+    mark_text: str = ""
+
+    @property
+    def names(self) -> list[str]:
+        return [plain(cell) for cell in self.table.header[1:]]
+
+    @property
+    def labels(self) -> list[str]:
+        return [plain(row[0]) for row in self.table.rows]
+
+    @property
+    def cells(self) -> list[list[str]]:
+        return [[plain(cell) or "-" for cell in row[1:]] for row in self.table.rows]
+
+
+@dataclass
 class Image(Block):
     src: str
     alt: str
@@ -94,6 +132,14 @@ class Rule(Block):
 @dataclass
 class PageBreak(Block):
     pass
+
+
+@dataclass
+class Items(Block):
+    """What is charged for; doc_business.py works out the amounts."""
+
+    rows: list[tuple[str, str, str]]  # description, quantity, price of one
+    settings: dict[str, str]
 
 
 @dataclass
@@ -183,18 +229,138 @@ def parse_frontmatter(text: str) -> tuple[dict[str, str | list[str]], str]:
 
 # --- Inline --------------------------------------------------------------------
 
+# Tags left out of the page. Anything else, such as <XL>, is the writer's own words.
+HTML_TAGS = "|".join(
+    [
+        "a",
+        "abbr",
+        "acronym",
+        "address",
+        "area",
+        "article",
+        "aside",
+        "audio",
+        "b",
+        "base",
+        "bdi",
+        "bdo",
+        "big",
+        "blockquote",
+        "body",
+        "button",
+        "canvas",
+        "caption",
+        "center",
+        "cite",
+        "code",
+        "col",
+        "colgroup",
+        "data",
+        "datalist",
+        "dd",
+        "del",
+        "details",
+        "dfn",
+        "dialog",
+        "div",
+        "dl",
+        "dt",
+        "em",
+        "embed",
+        "fieldset",
+        "figcaption",
+        "figure",
+        "font",
+        "footer",
+        "form",
+        "h[1-6]",
+        "head",
+        "header",
+        "hgroup",
+        "hr",
+        "html",
+        "i",
+        "iframe",
+        "img",
+        "input",
+        "ins",
+        "kbd",
+        "label",
+        "legend",
+        "li",
+        "link",
+        "main",
+        "map",
+        "mark",
+        "math",
+        "menu",
+        "meta",
+        "meter",
+        "nav",
+        "noscript",
+        "object",
+        "ol",
+        "optgroup",
+        "option",
+        "output",
+        "p",
+        "param",
+        "picture",
+        "pre",
+        "progress",
+        "q",
+        "rp",
+        "rt",
+        "ruby",
+        "s",
+        "samp",
+        "script",
+        "search",
+        "section",
+        "select",
+        "slot",
+        "small",
+        "source",
+        "span",
+        "strike",
+        "strong",
+        "style",
+        "sub",
+        "summary",
+        "sup",
+        "svg",
+        "table",
+        "tbody",
+        "td",
+        "template",
+        "textarea",
+        "tfoot",
+        "th",
+        "thead",
+        "time",
+        "title",
+        "tr",
+        "track",
+        "tt",
+        "u",
+        "ul",
+        "var",
+        "video",
+        "wbr",
+    ]
+)
 INLINE = re.compile(
-    r"(?P<code>`+)(?P<codetext>.+?)(?P=code)"
+    r"(?P<code>(?<!`)`+(?!`))(?P<codetext>.+?)(?<!`)(?P=code)(?!`)"
     r"|!\[(?P<imgalt>[^\]]*)\]\([^)]*\)"
     r"|\[(?P<ltext>[^\]]+)\]\((?P<lurl><[^>]*>|[^)\s]+)(?:\s+\"[^\"]*\")?\)"
-    r"|<(?P<auto>(?:https?://|mailto:)[^>\s]+)>"
+    r"|<(?P<auto>(?:https?://|mailto:)[^>\s]+|[^@<>\s]+@[^@<>\s]+)>"
     r"|(?P<b>\*\*|__)(?P<btext>\S(?:.*?\S)?)(?P=b)"
     r"|\*(?P<itext>[^*\s](?:[^*]*?[^*\s])?)\*"
     r"|(?<![A-Za-z0-9_])_(?P<utext>[^_\s](?:[^_]*?[^_\s])?)_(?![A-Za-z0-9_])"
     r"|~~(?P<strike>.+?)~~"
-    r"|(?P<br><br\s*/?>)"
+    r"|(?P<br><(?i:br)(?:\s[^>]*)?/?>)"
     r"|\\(?P<esc>[\\`*_{}\[\]()#+\-.!|~<>])"
-    r"|(?P<html></?[A-Za-z][^>]*>)"
+    rf"|(?P<html></?(?i:{HTML_TAGS})(?=[\s/>])[^>]*>)"
 )
 
 
@@ -230,7 +396,9 @@ def parse_inline(
             url = m.group("lurl").strip("<>")
             spans.extend(parse_inline(m.group("ltext"), bold, italic, url))
         elif m.group("auto") is not None:
-            add(m.group("auto"), link=m.group("auto"))
+            auto = m.group("auto")
+            bare = ":" not in auto  # an address like name@example.com
+            add(auto, link=f"mailto:{auto}" if bare else auto)
         elif m.group("btext") is not None:
             spans.extend(parse_inline(m.group("btext"), True, italic, link))
         elif m.group("itext") is not None or m.group("utext") is not None:
@@ -305,24 +473,41 @@ def _join(lines: list[str]) -> str:
     return out
 
 
-def split_row(line: str) -> list[str]:
+def split_row(line: str, table: bool = True) -> list[str]:
     s = line.strip()
     s = s.removeprefix("|")
     if s.endswith("|") and not s.endswith("\\|"):
         s = s[:-1]
     cells: list[str] = []
     buf: list[str] = []
-    in_code = False
+    fence = ""  # the backticks that opened a code span
     i = 0
     while i < len(s):
         ch = s[i]
-        if ch == "\\" and s[i + 1 : i + 2] == "|":
+        if s.startswith("\\\\", i) and not table and not fence:
+            buf.append("\\\\")  # a written backslash, so the next bar is a bar
+            i += 2
+            continue
+        # In a table \| is a bar even inside code; a bill keeps its code as written.
+        if s.startswith("\\|", i) and (table or not fence):
             buf.append("|")
             i += 2
             continue
+        if s.startswith("\\`", i) and not fence:
+            buf.append("\\`")
+            i += 2
+            continue
         if ch == "`":
-            in_code = not in_code
-        if ch == "|" and not in_code:
+            ticks = s[i : len(s) - len(s[i:].lstrip("`"))]
+            closed = re.search(rf"(?<!`){ticks}(?!`)", s[i + len(ticks) :])
+            if fence == ticks:
+                fence = ""
+            elif not fence and closed:  # a lone backtick opens nothing
+                fence = ticks
+            buf.append(ticks)
+            i += len(ticks)
+            continue
+        if ch == "|" and not fence:
             cells.append("".join(buf).strip())
             buf = []
         else:
@@ -408,6 +593,130 @@ def _parse_table(lines: list[str], i: int) -> tuple[Table, int]:
     return Table([parse_inline(c) for c in header], rows, align), i
 
 
+CHART_KINDS = ("bar", "column", "line")
+CHART_KEYS = ("type", "title", "unit", "note", "compare", "mark")
+ITEM_KEYS = ("currency", "discount", "vat", "withholding", "paid")
+NO_VALUE = ("", "-", "\u2013", "\u2014")
+
+
+def parse_kpi(text: str) -> Kpi:
+    """One card a line: value | label | change | good or bad (the last two optional)."""
+    cards = []
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        cells = split_row(line)
+        if not 2 <= len(cells) <= 4 or not cells[0] or not cells[1]:
+            raise ValueError(f"kpi line needs 'value | label | change', got {line!r}")
+        cells += [""] * (4 - len(cells))
+        if cells[3] not in ("", "good", "bad"):
+            raise ValueError(f"kpi tone must be good or bad, got {cells[3]!r}")
+        cards.append(Card(*cells))
+    if not 1 <= len(cards) <= 8:
+        raise ValueError(f"a kpi block takes 1 to 8 cards, got {len(cards)}")
+    return Kpi(cards)
+
+
+def parse_items(text: str) -> Items:
+    """Settings (vat: 7), then one line each: description | quantity | unit price."""
+    settings: dict[str, str] = {}
+    rows = []
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        pair = re.fullmatch(r"\s*([a-z_]+)\s*:\s*([^|]+?)\s*", line)
+        if pair:
+            key = pair.group(1)
+            if key not in ITEM_KEYS or key in settings:
+                raise ValueError(f"items setting {key!r} is unknown or given twice")
+            settings[key] = pair.group(2)
+            continue
+        words = re.sub(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)|\\.", "x", line)
+        tag = re.search(rf"</?(?i:{HTML_TAGS})(?=[\s/>])[^>]*>", words)
+        if tag:  # it would be left out of the bill without a word
+            raise ValueError(f"items: write \\< for a real <, got {tag.group(0)!r}")
+        if re.search(r"~~.+?~~", words):
+            raise ValueError(f"items: take out the struck-out words, got {line!r}")
+        cells = split_row(line, table=False)
+        # Only the words may carry marks: a struck-out price is not a price.
+        cells[0] = plain(parse_inline(cells[0]))
+        if len(cells) != 3 or not all(cells):
+            raise ValueError(
+                f"items line needs 'description | quantity | unit price', got {line!r}"
+            )
+        rows.append((cells[0], cells[1], cells[2]))
+    if not rows:
+        raise ValueError("items block has no lines")
+    return Items(rows, settings)
+
+
+def _chart_number(cell: str, title: str) -> float | None:
+    raw = cell.strip()
+    if raw in NO_VALUE:
+        return None
+    if not re.fullmatch(r"-?(\d+|\d{1,3}(,\d{3})+)(\.\d+)?\s*%?", raw):
+        raise ValueError(f"chart {title!r}: {cell!r} is not a number")
+    return float(raw.rstrip("% ").replace(",", ""))
+
+
+def parse_chart(text: str) -> Chart:
+    """Settings as 'key: value' lines, then a pipe table: names first, numbers after."""
+    options: dict[str, str] = {}
+    lines = [line for line in text.splitlines() if line.strip()]
+    while lines and not (len(lines) > 1 and _table_start(lines[0], lines[1])):
+        key, colon, value = lines.pop(0).partition(":")
+        key = key.strip().lower()
+        if not colon or key not in CHART_KEYS:
+            raise ValueError(
+                f"chart setting must be one of {', '.join(CHART_KEYS)}, got {key!r}"
+            )
+        options[key] = value.strip()
+    kind, title = options.get("type", ""), options.get("title", "")
+    if kind not in CHART_KINDS:
+        raise ValueError(
+            f"chart type must be one of {', '.join(CHART_KINDS)}, got {kind!r}"
+        )
+    if not title:
+        raise ValueError("a chart needs a title")
+    if len(lines) < 3 or not _table_start(lines[0], lines[1]):
+        raise ValueError(f"chart {title!r} needs a table with a header and rows")
+    width = len(split_row(lines[0]))
+    if any(len(split_row(line)) != width for line in lines[2:]):
+        raise ValueError(f"chart {title!r}: every row needs {width} cells")
+    table, _ = _parse_table(lines, 0)
+    table.align = ["left"] + ["right"] * (width - 1)
+    values = [[_chart_number(plain(c), title) for c in row[1:]] for row in table.rows]
+    chart = Chart(
+        kind, title, table, values, options.get("unit", ""), options.get("note", "")
+    )
+    series = len(chart.names)
+    if not 1 <= series <= 3:
+        raise ValueError(f"chart {title!r} takes 1 to 3 number columns, got {series}")
+    if any(all(row[s] is None for row in values) for s in range(series)):
+        raise ValueError(f"chart {title!r}: a number column is empty")
+    if kind == "line" and len(values) < 2:
+        raise ValueError(f"chart {title!r}: a line needs at least two rows")
+    if kind != "line" and any(v is not None and v < 0 for row in values for v in row):
+        raise ValueError(
+            f"chart {title!r}: only a line chart can show negative numbers"
+        )
+    chart.compare = options.get("compare", "").lower() in ("true", "yes", "1")
+    if chart.compare and series != 2:
+        raise ValueError(f"chart {title!r}: compare needs exactly two number columns")
+    if options.get("mark"):
+        start, bar, words = options["mark"].partition("|")
+        chart.mark_from, chart.mark_text = start.strip(), words.strip()
+        if kind != "line" or not bar or not chart.mark_text:
+            raise ValueError(
+                f"chart {title!r}: mark is 'first name | words', on a line chart"
+            )
+        if chart.mark_from not in chart.labels:
+            raise ValueError(
+                f"chart {title!r}: mark {chart.mark_from!r} is not a row name"
+            )
+    return chart
+
+
 def parse_blocks(body: str) -> list[Block]:
     body = re.sub(
         r"<!--\s*page-?break\s*-->|^\s*\\(?:newpage|pagebreak)\s*$",
@@ -415,7 +724,12 @@ def parse_blocks(body: str) -> list[Block]:
         body,
         flags=re.IGNORECASE | re.MULTILINE,
     )
-    body = re.sub(r"<!--.*?-->", "", body, flags=re.DOTALL)
+    body = re.sub(  # a remark goes, `<!-- x -->` stays
+        r"(?<!`)(?P<t>`+)(?!`)[^\n]+?(?<!`)(?P=t)(?!`)|<!--.*?-->",
+        lambda m: m.group() if m.group("t") else "",
+        body,
+        flags=re.DOTALL,
+    )
     lines = body.splitlines()
     blocks: list[Block] = []
     i, n = 0, len(lines)
@@ -430,10 +744,19 @@ def parse_blocks(body: str) -> list[Block]:
             mark, lang = fence.group(1), fence.group(2).lower()
             code: list[str] = []
             i += 1
-            while i < n and not lines[i].strip().startswith(mark):
+            closing = re.compile(rf"\s*{mark}[{mark[0]}]*\s*")
+            while i < n and not closing.fullmatch(lines[i]):
                 code.append(lines[i])
                 i += 1
-            blocks.append(Code("\n".join(code), lang))
+            text = "\n".join(code)
+            if lang == "kpi":
+                blocks.append(parse_kpi(text))
+            elif lang == "chart":
+                blocks.append(parse_chart(text))
+            elif lang == "items":
+                blocks.append(parse_items(text))
+            else:
+                blocks.append(Code(text, lang))
             i += 1
         elif line.strip() == BREAK:
             blocks.append(PageBreak())
@@ -525,6 +848,13 @@ def block_text(blocks: list[Block]) -> str:
             out.extend(plain(c) for row in block.rows for c in row)
         elif isinstance(block, Quote):
             out.extend(plain(p) for p in block.paragraphs)
+        elif isinstance(block, Kpi):
+            out.extend(f"{c.value} {c.label} {c.change}" for c in block.cards)
+        elif isinstance(block, Chart):
+            out.extend([block.title, block.note, *block.labels, *block.names])
+        elif isinstance(block, Items):
+            out.extend(cell for row in block.rows for cell in row)
+            out.extend(block.settings.values())
     return "\n".join(out)
 
 

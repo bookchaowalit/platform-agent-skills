@@ -42,6 +42,8 @@ at hand, mark what was not run as `not checked`, and change nothing.
 
 ## Decision rules
 
+- Before opening to paying customers: have the result judged with `$taste-and-judgment` (gate `commercial-launch`), by someone
+  other than its maker. Below the gate, fix the top gap or say so; never round a level up.
 - Any `fail` or `not checked` on a gate marked hard (tenant isolation, sign-in,
   billing, restore, privacy) → `NOT READY` for paying customers, whatever else
   passes.

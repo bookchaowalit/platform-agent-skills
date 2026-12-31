@@ -45,6 +45,8 @@ have the right to use, and that can be edited again.
 
 ## Decision rules
 
+- Before a hand-over or a post: have the result judged with `$taste-and-judgment` (gate `client-delivery`), by someone
+  other than its maker. Below the gate, fix the top gap or say so; never round a level up.
 - `BLOCKED`, or a model whose licence does not allow the client's use → do not
   deliver; make it again with an allowed tool.
 - `NEEDS A LOOK` → look at the file or point it names and write down what you

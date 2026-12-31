@@ -12,9 +12,13 @@ tasks:
       - python3 tests/drive_publish_test.py
       - python3 tests/plain_writing_test.py
       - python3 tests/plain_writing_export_test.py
+      - python3 tests/plain_writing_visuals_test.py
+      - python3 tests/plain_writing_brand_test.py
+      - python3 tests/plain_writing_business_test.py
       - python3 tests/plain_writing_polish_test.py
       - python3 tests/vendor_preview_bind_test.py
       - python3 tests/mcp_auth_header_test.py
+      - python3 tests/design_direction_test.py
       - python3 tests/ai_app_audit_test.py
       - node --check qa-testing/scripts/ui_review.mjs
       - node --check qa-testing/scripts/ui_browsers.mjs

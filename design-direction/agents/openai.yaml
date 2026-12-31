@@ -1,0 +1,4 @@
+interface:
+  display_name: "Design Direction"
+  short_description: "Choose a look and UX that fit the business and user"
+  default_prompt: "Use $design-direction to propose three different design directions for this product and choose one with reasons."

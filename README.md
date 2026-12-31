@@ -48,6 +48,7 @@ instructions have one source of truth and are not duplicated.
 - content-distribution — evidence-backed content planning and measurement
 - customer-onboarding-and-support — first useful result for new customers, support tickets with priority and due times, reply drafts, and repeat-problem reviews
 - data-engineering — governed lake-first data products, contracts, quality, lineage, and replay
+- design-direction — two or three different design directions chosen by business, role and brand: visual languages, UX patterns, showcase rules, and a check that they are not recolours
 - finance-and-legal — quotes, contract intake, invoices, payment reconciliation, compliance deadlines, and renewal or close, with the owner approving anything sent or paid
 - flow-video — walkthrough videos per role and use case (role tours with a role × page map, captioned use-case recordings, read-only by default, gallery)
 - game-engineering — game engineer and game developer: engine choice, frame/memory budgets, asset and build pipelines, ports, gameplay slices, and playtests
@@ -57,7 +58,7 @@ instructions have one source of truth and are not duplicated.
 - main-only-development — keep the Solo Empire root repository on main and safely integrate extra refs
 - media-production — video, image, sound, print and 3D work on the prod system: tool or recipe choice, versions, quality and rights checks, and the delivery pack
 - operations-platform — safe production changes with rollback, incident response, restore drills, runbooks, and service reviews
-- plain-writing — Thai and English documents that read as written by a person and are ready to send: rules, document shapes, a checker for AI tells, missing sections and placeholders, and a DOCX/PDF exporter that lays each document type out and checks it first
+- plain-writing — Thai and English documents that read as written by a person and are ready to send: rules, document shapes, a checker for AI tells, missing sections and placeholders, and a DOCX/PDF exporter with logo, number cards and charts that checks the text and the finished layout
 - product-owner — backlog ordering rule, refinement to the Definition of Ready, iteration goals, and accept/reject decisions with evidence
 - product-management — PRD, roadmap, KPI and instrumentation plan, launch/GTM plan, experiment log, outcome reviews, screen inventory, and user flows
 - project-management — project charter, baseline with tolerances, RAID, rated status reports, change control, phase gates, and closeout
@@ -70,8 +71,10 @@ instructions have one source of truth and are not duplicated.
 - solution-architecture — SA architecture, ADRs, NFRs, API/data TRD, and runbooks
 - subagent-orchestration — Opus goal/task/subtask planning, Haiku/Opus routing, detailed delegation briefs, and review-fix loop
 - system-docpack — tiered per-system document packs and PDFs across the portfolio
+- taste-and-judgment — the quality standard of 32 domains in use: load the profile, research, options, critique, an independent judge, and the gate for delivery, launch or portfolio
 - unused-file-cleanup — read-only scan for unreferenced files, verification, and approved scoped removal
 - ux-review — phased UX audit and fix loop: product map, routes, authorization, persona flows, page-by-page and interaction-state review, copy, figures, scoring, live re-check
+- verify-work — prove a finished change works by using the real thing (page, API, command, job, document, media) and report the evidence
 - xr-engineering — VR/XR runtime choice (WebXR first), frame-time budgets, device matrix, interactions, locomotion and comfort, headset playtests
 
 ## Skill contract
