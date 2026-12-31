@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   skills:
-    uses: bookchaowalit/platform-ci-workflows/.github/workflows/ci-python.yml@fed89ab002af9e6ae3d4772f4c34c6c4c6d96c21 # v1.8.3
+    uses: bookchaowalit/platform-ci-workflows/.github/workflows/ci-python.yml@5a8b543d5ea8ae6285fcaba8f557b1532003154a # v1.9.1
     with:
       # The same checks as `task check` (Taskfile.yml): skill package validation,
       # the governance audit and its unittest suite. The router / role-coverage checks
@@ -36,6 +36,10 @@ jobs:
         python tests/mcp_auth_header_test.py
         python tests/design_direction_test.py
         python tests/ai_app_audit_test.py
+        python tests/integration/installed_plugin_test.py
+      # The one skip: skill_governance_test.py reads the role coverage registry only when the
+      # architecture documents are there, and CI has no copy of them.
+      max-skipped: "1"
 
   security:
-    uses: bookchaowalit/platform-ci-workflows/.github/workflows/security.yml@fed89ab002af9e6ae3d4772f4c34c6c4c6d96c21 # v1.8.3
+    uses: bookchaowalit/platform-ci-workflows/.github/workflows/security.yml@5a8b543d5ea8ae6285fcaba8f557b1532003154a # v1.9.1
