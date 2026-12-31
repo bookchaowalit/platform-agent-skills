@@ -20,6 +20,8 @@ Turn useful expertise into channel-appropriate content that earns attention and 
 
 ## Decision rules
 
+- Before content is scheduled: have the result judged with `$taste-and-judgment` (gate `content`), by someone
+  other than its maker. Below the gate, fix the top gap or say so; never round a level up.
 - No proof for a result → make the claim narrower or label it as a hypothesis.
 - Client or personal information → anonymize, obtain permission, or omit it.
 - One asset across many channels → preserve the idea, not the exact wording.
