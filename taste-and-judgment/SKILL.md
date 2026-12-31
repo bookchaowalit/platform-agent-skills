@@ -97,7 +97,9 @@ Each is a question to answer, not a ban.
   `~/.cache/solo-empire/knowledge-base`, say how old it is, and do not record.
 - No profile fits: use the nearest one, name the misfit in the assessment, and
   propose the change; do not make up a private standard.
-- No independent judge is free: hand over at L1 and say so.
+- No independent judge is free: hand over at L1 for internal use only, and say
+  so. For every other gate report "gate not met: no independent judge" and hold
+  the work until it is judged or the owner accepts the exception.
 - Judges disagree by more than one point on a criterion: compare their
   evidence, not their numbers; get a third look or keep the lower score.
 - A reference has changed or died: replace it and raise the profile's version.
